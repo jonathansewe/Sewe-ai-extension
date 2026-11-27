@@ -111,6 +111,8 @@ def main():
         li.evaluate("document.querySelector('#sewe-ai-host').shadowRoot.getElementById('save').click()")
         li.wait_for_function("document.querySelector('#sewe-ai-host').shadowRoot.getElementById('toast').textContent.length > 0")
         toast = li.evaluate("document.querySelector('#sewe-ai-host').shadowRoot.getElementById('toast').textContent")
+        color = li.evaluate("getComputedStyle(document.querySelector('#sewe-ai-host').shadowRoot.getElementById('toast')).color")
+        check("toast text is light on dark (readable on any site)", color == "rgb(233, 234, 236)", color)
         jobs = sw.evaluate("chrome.storage.local.get('jobs').then(r => r.jobs)")
         j = jobs[0] if jobs else {}
         check("LinkedIn job saved", len(jobs) == 1, toast)

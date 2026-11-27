@@ -1,0 +1,85 @@
+# Chrome Web Store listing · SEWE AI
+
+Copy these fields into the Chrome Web Store Developer Dashboard. Limits are noted in brackets.
+
+## Name [45 chars]
+SEWE AI: Job Application Tracker & Autofill
+
+## Summary [132 chars]
+Save jobs from LinkedIn and Handshake, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.
+
+## Category
+Workflow & Planning (alternative: Tools)
+
+## Language
+English (United States)
+
+## Description
+SEWE AI is a job-search sidekick that lives in your browser.
+
+SAVE JOBS IN ONE CLICK
+• On LinkedIn and Handshake job pages, click "Save job" and SEWE AI records the title, company, location, pay, link and date.
+• Saving the same posting twice never creates a duplicate.
+
+AUTOFILL APPLICATION FORMS (YOU STILL SUBMIT)
+• On Greenhouse, Lever and Workday forms, "Autofill" fills empty fields from your profile: name, email, phone, address, links, school, current company, and work authorization and sponsorship answers.
+• Save answers to common long questions ("Why this company?") and reuse them.
+• Every filled field gets a gold outline so you can check it. SEWE AI never clicks Submit.
+
+TRACK EVERY APPLICATION
+• The toolbar popup lists all your jobs. Search them, filter by stage and move them from Saved → Applied → Interview → Offer.
+• Export to CSV for Excel or Google Sheets, or import a CSV from another tracker.
+• Works with the free SEWE AI web app (jonathansewe.com/sewe-ai) for pipeline charts.
+
+MATCH YOUR RESUME WITH AI
+• "Match with AI" sends the posting and your resume to Claude and returns a 0–100 fit score, strengths, gaps with fixes, missing keywords, answers to application questions and a cover letter draft.
+• Uses your own Anthropic API key. There's no subscription.
+
+PRIVATE BY DESIGN
+• No account, no server, no analytics. Your data stays in your browser.
+• The only network request is the AI match you start, sent directly to Anthropic.
+
+Open source: github.com/jonathansewe/sewe-ai-extension
+
+## Screenshots (1280×800, in this order)
+1. `store/screenshots/1-save-job.png`
+2. `store/screenshots/2-autofill.png`
+3. `store/screenshots/3-tracker.png`
+4. `store/screenshots/4-ai-match.png`
+5. `store/screenshots/5-profile.png`
+
+Regenerate with `python3 store/screenshots.py`. They use demo data and demo pages; no real site is shown.
+
+## Icon
+`icons/icon128.png`
+
+## Privacy tab
+
+**Single purpose:**
+Help the user track job applications and fill job application forms from their own saved profile.
+
+**Permission justifications:**
+- `storage`: stores the user's saved jobs, profile and settings on their own computer.
+- Host permission `https://api.anthropic.com/*`: sends the job description and resume to Claude, only when the user clicks "Analyze match", using the user's own API key.
+- Content scripts on LinkedIn Jobs, Handshake, Greenhouse, Lever and Workday: show the Save / Match / Autofill panel and read or fill the page only when the user clicks one of its buttons.
+
+**Remote code:** No. All code ships inside the package. The Anthropic SDK is bundled in `vendor/`.
+
+**Data usage (check these boxes):**
+- Personally identifiable information: yes (name, email, phone, address that the user enters for autofill)
+- Website content: yes (job posting text, only when the user saves a job or runs a match)
+- Everything else: no
+
+**Certify:**
+- Data is not sold to third parties.
+- Data is not used or transferred for purposes unrelated to the single purpose.
+- Data is not used or transferred to determine creditworthiness or for lending.
+
+**Privacy policy URL:** https://jonathansewe.com/sewe-ai/privacy.html
+
+## Before you submit (checklist)
+- [ ] M0 and M1 done: verified on real LinkedIn, Handshake, Greenhouse, Lever and Workday pages, and a real API call works.
+- [ ] `python3 tests/e2e.py` passes.
+- [ ] `bash scripts/package.sh` → upload `dist/sewe-ai-<version>.zip`.
+- [ ] Developer account registered (one-time $5 fee) and email verified.
+- [ ] Privacy policy URL loads.

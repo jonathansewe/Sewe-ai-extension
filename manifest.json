@@ -1,14 +1,29 @@
 {
   "manifest_version": 3,
   "name": "SEWE AI",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Save jobs from LinkedIn and Handshake, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.",
-  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
-  "action": { "default_popup": "pages/popup.html", "default_title": "SEWE AI" },
+  "homepage_url": "https://jonathansewe.com/sewe-ai/",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "pages/popup.html",
+    "default_title": "SEWE AI"
+  },
   "options_page": "pages/options.html",
-  "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["storage"],
-  "host_permissions": ["https://api.anthropic.com/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://api.anthropic.com/*"
+  ],
   "content_scripts": [
     {
       "matches": [
@@ -20,7 +35,11 @@
         "https://*.myworkdayjobs.com/*",
         "https://*.myworkdaysite.com/*"
       ],
-      "js": ["content/scrape.js", "content/autofill.js", "content/panel.js"],
+      "js": [
+        "content/scrape.js",
+        "content/autofill.js",
+        "content/panel.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     }

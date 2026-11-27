@@ -1,6 +1,6 @@
 # SEWE AI Extension · Build plan
 
-Status (Nov 27, 2026): v2.0 shipped. Save job (LinkedIn, Handshake), autofill (Greenhouse, Lever, Workday), popup, CSV, AI matcher. 33/33 checks pass in `tests/e2e.py` on sample pages. **Not yet verified on real sites or with a real API key.**
+Status (Nov 27, 2026): v2.0.1 shipped (fixes unreadable toast text on light pages). M4 assets ready: privacy policy page, STORE.md, screenshots, `scripts/package.sh`. Save job (LinkedIn, Handshake), autofill (Greenhouse, Lever, Workday), popup, CSV, AI matcher. 34/34 checks pass in `tests/e2e.py` on sample pages. **Not yet verified on real sites or with a real API key.**
 
 Rules for every milestone:
 - Never auto-submit an application. Fill only.
@@ -24,7 +24,7 @@ Done when: you have a list of failures plus real HTML fixtures.
 - Fix the selectors in `content/scrape.js` and the rules in `content/autofill.js` until those tests pass.
 - If the real API call failed in M0, fix `lib/ai.js` (auth header, model ID, streaming).
 
-Done when: every real fixture passes, and so do the old 33 checks.
+Done when: every real fixture passes, and so do all existing checks.
 
 ## M2 · v2.1 Resume upload + more ATS (Claude Code)
 - Options page: store one resume PDF (≤ 5 MB) in `chrome.storage.local`. Add the `unlimitedStorage` permission if needed.

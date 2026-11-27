@@ -62,6 +62,10 @@ python3 tests/e2e.py
 
 The test loads the unpacked extension into headless Chrome and drives it on sample LinkedIn, Greenhouse, Lever and Workday pages. Real sites are never contacted, and the Claude API is replaced with a fake stream. It checks scraping, de-duplication, the badge, autofill (including "Company name" not getting your own name, dropdowns, saved answers, prefilled fields left alone, the form never submitted, and Workday fields that load late), the popup, CSV export and import, the matcher, saving the score and an invalid key.
 
+## Release
+
+`bash scripts/package.sh` builds `dist/sewe-ai-<version>.zip` for the Chrome Web Store. Store copy, privacy answers and the checklist are in [STORE.md](STORE.md). Screenshots: `python3 store/screenshots.py`. Privacy policy: https://jonathansewe.com/sewe-ai/privacy.html
+
 ## Roadmap
 
 - **v2.1** Fill resume uploads from a stored PDF. Add Ashby and SmartRecruiters forms.

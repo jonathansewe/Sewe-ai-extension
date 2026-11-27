@@ -17,7 +17,7 @@
     button{font:inherit;background:#1B1E23;color:#E9EAEC;border:1px solid #262A30;border-radius:8px;padding:6px 10px;cursor:pointer}
     button:hover{border-color:#CBA24C}
     button.solid{background:#CBA24C;border-color:#CBA24C;color:#0B0C0E;font-weight:600}
-    .toast{position:absolute;right:0;bottom:48px;background:#15171B;border:1px solid #CBA24C;border-radius:10px;padding:8px 12px;width:260px;display:none}
+    .toast{position:absolute;right:0;bottom:48px;background:#15171B;color:#E9EAEC;font:13px/1.45 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);border:1px solid #CBA24C;border-radius:10px;padding:8px 12px;width:260px;display:none}
     .min .b{display:none}
   </style>
   <div class="p" part="panel">
