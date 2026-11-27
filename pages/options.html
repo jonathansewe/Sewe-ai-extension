@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SEWE AI · Profile</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo">SA</div><div><b>SEWE AI · Profile</b><small>Used for autofill and the AI matcher. Stored only in this browser.</small></div></div>
+
+  <form id="form" autocomplete="off">
+    <h2>Contact</h2>
+    <div class="card grid">
+      <div><label for="firstName">First name</label><input id="firstName"></div>
+      <div><label for="lastName">Last name</label><input id="lastName"></div>
+      <div><label for="email">Email</label><input id="email" type="email" required></div>
+      <div><label for="phone">Phone</label><input id="phone" type="tel"></div>
+      <div class="full"><label for="address">Street address</label><input id="address"></div>
+      <div><label for="city">City</label><input id="city"></div>
+      <div><label for="state">State</label><input id="state"></div>
+      <div><label for="zip">ZIP</label><input id="zip"></div>
+      <div><label for="country">Country</label><input id="country" placeholder="United States"></div>
+    </div>
+
+    <h2>Links</h2>
+    <div class="card grid">
+      <div><label for="linkedin">LinkedIn URL</label><input id="linkedin" type="url"></div>
+      <div><label for="github">GitHub URL</label><input id="github" type="url"></div>
+      <div class="full"><label for="website">Website / portfolio</label><input id="website" type="url"></div>
+    </div>
+
+    <h2>Education &amp; work</h2>
+    <div class="card grid">
+      <div><label for="school">School</label><input id="school"></div>
+      <div><label for="degree">Degree</label><input id="degree" placeholder="Bachelor of Science"></div>
+      <div><label for="major">Major</label><input id="major"></div>
+      <div><label for="gradDate">Graduation date</label><input id="gradDate" placeholder="May 2027"></div>
+      <div><label for="currentCompany">Current / most recent company</label><input id="currentCompany"></div>
+      <div><label for="currentTitle">Current / most recent title</label><input id="currentTitle"></div>
+      <div><label for="workAuth">Authorized to work in the US?</label><input id="workAuth" placeholder="Yes"></div>
+      <div><label for="sponsorship">Need visa sponsorship?</label><input id="sponsorship" placeholder="No"></div>
+      <div><label for="pronouns">Pronouns (optional)</label><input id="pronouns"></div>
+    </div>
+
+    <h2>Saved answers</h2>
+    <div class="card">
+      <p class="hint" style="margin-bottom:10px">For long questions. Autofill uses an answer when <b>all</b> its keywords appear in the question, e.g. keywords <code>why, company</code> for "Why do you want to work at this company?". Edit company-specific bits before you submit.</p>
+      <div id="answers"></div>
+      <button type="button" class="btn" id="addAnswer">+ Add answer</button>
+    </div>
+
+    <h2>Resume (text) &amp; AI</h2>
+    <div class="card grid">
+      <div class="full"><label for="resume">Resume, pasted as plain text</label><textarea id="resume" style="min-height:180px"></textarea></div>
+      <div><label for="apiKey">Anthropic API key</label><input id="apiKey" type="password" placeholder="sk-ant-..."></div>
+      <div><label for="model">Model</label>
+        <select id="model">
+          <option value="claude-opus-5-5">Claude Opus 5.5 (best)</option>
+          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
+          <option value="claude-haiku-5-5">Claude Haiku 5.5 (cheapest)</option>
+        </select>
+      </div>
+      <p class="hint full">Use a dedicated key with a monthly spend limit. The key is stored in this extension's local storage and is sent only to api.anthropic.com.</p>
+    </div>
+
+    <div class="row" style="margin-top:18px">
+      <button class="btn solid" type="submit">Save profile</button>
+      <span id="status" class="hint" role="status"></span>
+    </div>
+  </form>
+</div>
+<script type="module" src="options.js"></script>
+</body>
+</html>

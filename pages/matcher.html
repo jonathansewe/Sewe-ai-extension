@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SEWE AI · Matcher</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo">SA</div><div><b>SEWE AI · Matcher</b><small id="who">Paste a posting or click "Match with AI" on a job page.</small></div></div>
+
+  <div id="setup" class="notice" hidden>Add your resume text and Anthropic API key in <a href="options.html">Profile</a> first.</div>
+
+  <div class="card grid">
+    <div class="full"><label for="jd">Job description</label><textarea id="jd" style="min-height:200px"></textarea></div>
+    <div class="full"><label for="questions">Application questions (optional, one per line)</label><textarea id="questions" style="min-height:70px"></textarea></div>
+    <div class="full row">
+      <button class="btn solid" id="run">Analyze match</button>
+      <button class="btn" id="stop" hidden>Stop</button>
+      <span id="status" class="hint" role="status"></span>
+    </div>
+  </div>
+
+  <div id="out" hidden>
+    <h2>Result</h2>
+    <div class="card">
+      <div class="row"><div class="score" id="score"></div><div id="verdict" style="flex:1"></div></div>
+      <div class="row" style="margin-top:8px"><button class="btn small" id="saveScore" hidden>Save score to job notes</button><span class="hint" id="meta"></span></div>
+    </div>
+    <h2>Strengths</h2><div class="card"><ul id="strengths"></ul></div>
+    <h2>Gaps</h2><div class="card"><ul id="gaps"></ul></div>
+    <h2>Missing keywords</h2><div class="card" id="keywords"></div>
+    <h2>Answers</h2><div class="card answers" id="answers"></div>
+    <h2>Cover letter</h2>
+    <div class="card"><pre id="cover"></pre><button class="btn small" id="copyCover" style="margin-top:8px">Copy</button></div>
+  </div>
+</div>
+<script type="module" src="matcher.js"></script>
+</body>
+</html>

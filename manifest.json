@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "SEWE AI",
+  "version": "2.0.0",
+  "description": "Save jobs from LinkedIn and Handshake, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.",
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_popup": "pages/popup.html", "default_title": "SEWE AI" },
+  "options_page": "pages/options.html",
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://api.anthropic.com/*"],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.linkedin.com/jobs/*",
+        "https://*.joinhandshake.com/*",
+        "https://boards.greenhouse.io/*",
+        "https://job-boards.greenhouse.io/*",
+        "https://jobs.lever.co/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://*.myworkdaysite.com/*"
+      ],
+      "js": ["content/scrape.js", "content/autofill.js", "content/panel.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.anthropic.com"
+  }
+}
