@@ -1,7 +1,7 @@
 // Service worker. The SEWE AI web app (jonathansewe.com/sewe-ai) is the only job tracker.
 // This worker queues changes in the `outbox` and is its only writer, so saves from many tabs never
 // overwrite each other. content/bridge.js hands the outbox to the open web app and reports back.
-import { get, set, remove, uid, linkKey, normalizeJob, TRACKER_URL, ACTIVE } from './lib/store.js';
+import { get, set, remove, uid, linkKey, normalizeJob, modelFor, TRACKER_URL, ACTIVE } from './lib/store.js';
 import { gradeJob } from './lib/grade.js'; // static: service workers cannot use dynamic import()
 
 const MAX_GRADES = 300;
@@ -190,13 +190,14 @@ async function gradeTab(tabId) {
   if (!job?.title && !job?.company) return { ok: false, error: 'No job title or company found on this page. Open the posting itself, not a search list.' };
   if ((description || '').length < 80) return { ok: false, error: 'Could not read a job description on this page. Open the full posting and try again.' };
 
+  const model = await modelFor('grade');
   const key = linkKey(job.link) || 'page:' + signature(job.title, job.company);
-  const sig = signature(description, resume, profile?.preferences || '', profile?.workAuth || '', profile?.sponsorship || '', profile?.city || '');
+  const sig = signature(model, description, resume, profile?.preferences || '', profile?.workAuth || '', profile?.sponsorship || '', profile?.city || '');
   const grades = await get('grades', {});
   let grade = grades[key]?.sig === sig ? { ...grades[key], cached: true } : null;
   if (!grade) {
     try {
-      grade = await gradeJob({ apiKey, job: { ...job, description }, resume, profile });
+      grade = await gradeJob({ apiKey, model, job: { ...job, description }, resume, profile });
     } catch (e) {
       return { ok: false, error: e?.status === 401 ? 'Invalid API key. Check it in Profile.' : 'Grading failed: ' + (e?.message || e) };
     }

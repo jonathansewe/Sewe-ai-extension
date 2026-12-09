@@ -1,4 +1,4 @@
-import { get } from '../lib/store.js';
+import { get, modelFor } from '../lib/store.js';
 
 const $ = (id) => document.getElementById(id);
 let controller = null;
@@ -56,7 +56,7 @@ $('run').addEventListener('click', async () => {
   try {
     const { analyzeMatch } = await import('../lib/ai.js');
     const out = await analyzeMatch({
-      apiKey: key, model: await get('model', 'claude-opus-5-5'), jobDescription: jd, resume: res, questions,
+      apiKey: key, model: await modelFor('match'), jobDescription: jd, resume: res, questions,
       signal: controller.signal,
       onProgress: (n) => { $('status').textContent = `Analyzing… ${n.toLocaleString()} characters`; },
     });

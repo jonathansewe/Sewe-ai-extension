@@ -60,13 +60,9 @@
     <div class="card grid">
       <div class="full"><label for="resume">Resume, pasted as plain text</label><textarea id="resume" style="min-height:180px"></textarea></div>
       <div><label for="apiKey">Anthropic API key</label><input id="apiKey" type="password" placeholder="sk-ant-..."></div>
-      <div><label for="model">Model</label>
-        <select id="model">
-          <option value="claude-opus-5-5">Claude Opus 5.5 (best)</option>
-          <option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5 (cheapest)</option>
-        </select>
-      </div>
+      <div><label for="model">Model for the AI Matcher</label><select id="model"></select></div>
+      <div><label for="gradeModel">Model for job grading</label><select id="gradeModel"></select></div>
+      <p class="hint full">Pick the cheapest model that is good enough for each step. Grading is a short scoring task, so Haiku is usually enough. The matcher writes a cover letter and answers, where a stronger model is worth it. Bigger models cost several times more per run.</p>
       <p class="hint full">Use a dedicated key with a monthly spend limit. The key is stored in this extension's local storage and is sent only to api.anthropic.com.</p>
     </div>
 
