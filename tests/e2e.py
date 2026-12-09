@@ -40,6 +40,9 @@ FAKE_RESULT = {
     "missing_keywords": ["proptech"], "answers": [{"question": "Why us?", "answer": "Because..."}],
     "cover_letter": "Dear team,\n\nI build things.",
 }
+FAKE_GRADE = {"score": 74, "recommendation": "tailor", "summary": "Solid SIEM match; lacks Splunk.",
+              "matches": ["Built a SIEM", "Python"], "concerns": ["No Splunk"], "blockers": []}
+grade_reply = {"v": FAKE_GRADE}
 passed, failed = [], []
 
 
@@ -124,7 +127,9 @@ def main():
                 if key == "bad-key":
                     return r.fulfill(status=401, content_type="application/json", headers={"access-control-allow-origin": "*"},
                                      body=json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}))
-                return r.fulfill(status=200, content_type="text/event-stream", headers={"access-control-allow-origin": "*"}, body=sse(FAKE_RESULT))
+                is_grade = "grade job postings" in json.dumps(body.get("system", ""))
+                return r.fulfill(status=200, content_type="text/event-stream", headers={"access-control-allow-origin": "*"},
+                                 body=sse(grade_reply["v"] if is_grade else FAKE_RESULT))
             if url.startswith(("https://fonts.googleapis.com/", "https://fonts.gstatic.com/")):
                 return r.fulfill(status=200, content_type="text/css", body="")
             if url.startswith("https://jonathansewe.com/"):
@@ -348,8 +353,10 @@ def main():
         def popup_for(tab, action):
             pp = ctx.new_page()
             pp.goto(base + f"popup.html?tab={tab}")
-            pp.click("#fillPage" if action == "autofill" else "#savePage")
+            pp.click({"autofill": "#fillPage", "save": "#savePage", "grade": "#gradePage"}[action])
             pp.wait_for_selector("#pageStatus.ok, #pageStatus.err", timeout=8000)
+            if action == "grade":
+                r_text = pp.text_content("#pageStatus")
             r = {"ok": "ok" in pp.get_attribute("#pageStatus", "class").split(), "text": pp.text_content("#pageStatus")}
             pp.close()
             return r
@@ -404,6 +411,49 @@ def main():
         ab.wait_for_timeout(300)
         got = ab.evaluate("() => [...document.querySelectorAll('input')].map(i => i.value)")
         check("Ashby: panel shows by itself and fills", got == ["Test User", "test@example.com", "555-0100"] and not ab.evaluate("!!window.__submitted"), json.dumps(got))
+
+        # ---- F2 Job grading ----
+        sw.evaluate("chrome.storage.local.set({apiKey: 'sk-test'})")
+        opt = ctx.new_page()
+        opt.goto(base + "options.html")
+        opt.fill("#preferences", "Security analyst roles, NJ or NYC, $75k+, no overnight on-call")
+        opt.click("button[type=submit]")
+        opt.wait_for_selector("#status.ok")
+        opt.close()
+        check("profile keeps the 'What I want' text", "no overnight on-call" in ext_get(sw, "profile", {}).get("preferences", ""))
+        n0 = len(api_calls)
+        res = popup_for(tab_id("https://careers.example.com/*"), "grade")
+        check("grade: popup shows letter, score and recommendation", res["ok"] and "B · 74/100 · TAILOR" in res["text"]
+              and "Solid SIEM match" in res["text"] and "No Splunk" in res["text"], res["text"])
+        call = api_calls[-1]["body"] if len(api_calls) > n0 else {}
+        user = json.dumps(call.get("messages", ""))
+        check("grade: uses the cheap model by default", call.get("model") == "claude-haiku-5-5", str(call.get("model")))
+        check("grade: sends posting, resume, profile facts and preferences",
+              all(x in user for x in ("Security Analyst", "Contoso", "Built a SIEM", "Authorized to work", "no overnight on-call")), user[:300])
+        check("grade: email, phone and address never sent", not any(x in user for x in ("test@example.com", "555-0100", "10001")), user[:300])
+        check("grade: asks for a small, structured answer", call.get("max_tokens", 99999) <= 2000 and "json_schema" in json.dumps(call.get("output_config", {})))
+        res = popup_for(tab_id("https://careers.example.com/*"), "grade")
+        check("grade: same posting again is served from cache, no second API call", res["ok"] and len(api_calls) == n0 + 1, str(len(api_calls) - n0))
+        grade_reply["v"] = {**FAKE_GRADE, "score": 92, "recommendation": "apply", "blockers": ["Needs visa sponsorship, which you can't offer"]}
+        sw.evaluate("chrome.storage.local.get('profile').then(r => chrome.storage.local.set({profile: {...r.profile, preferences: r.profile.preferences + ' (changed)'}}))")
+        res = popup_for(tab_id("https://careers.example.com/*"), "grade")
+        check("grade: changing 'What I want' regrades", len(api_calls) == n0 + 2, str(len(api_calls) - n0))
+        check("grade: a hard blocker caps the score and says SKIP", res["ok"] and "D · 45/100 · SKIP" in res["text"]
+              and "Blockers: Needs visa sponsorship" in res["text"] and "capped" in res["text"], res["text"])
+        grade_reply["v"] = FAKE_GRADE
+        save = popup_for(tab_id("https://careers.example.com/*"), "save")
+        pop = ctx.new_page()
+        pop.goto(base + "popup.html")
+        pop.wait_for_selector(".job")
+        check("grade: popup job list shows the grade", "Grade D (45)" in pop.text_content("#jobs"), pop.text_content("#jobs"))
+        pop.close()
+        notes = [o for o in ext_get(sw, "outbox", []) if o.get("type") == "note"]
+        check("grade: a tracked job gets the grade as a note", wait_until(lambda: any("AI grade" in o.get("text", "") for o in ext_get(sw, "outbox", []) + [{"text": (next((x for x in app_jobs(tr) if x["company"] == "Contoso"), {}) or {}).get("notes", "")}])), str(notes))
+        sw.evaluate("chrome.storage.local.remove('resume')")
+        res = popup_for(tab_id("https://careers.example.com/*"), "grade")
+        check("grade: without a resume, says to set up Profile", not res["ok"] and "resume" in res["text"].lower(), res["text"])
+        sw.evaluate("chrome.storage.local.set({resume: 'Test User. TypeScript, React, Node, PostgreSQL, Python. Built a SIEM.'})")
+        check("grade: no 'Submit' or button was clicked on the page", not gp.evaluate("!!window.__submitted || !!window.__clicked"))
 
         ctx.close()
     shutil.rmtree(profile_dir, ignore_errors=True)

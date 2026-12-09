@@ -3,7 +3,7 @@ import { get, set } from '../lib/store.js';
 const $ = (id) => document.getElementById(id);
 const PROFILE_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'state', 'zip', 'country',
   'linkedin', 'github', 'website', 'school', 'degree', 'major', 'gradDate', 'currentCompany', 'currentTitle',
-  'workAuth', 'sponsorship', 'pronouns'];
+  'workAuth', 'sponsorship', 'pronouns', 'preferences'];
 
 function answerRow(a = { keywords: '', answer: '' }) {
   const row = document.createElement('div');

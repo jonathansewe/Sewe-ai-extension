@@ -26,6 +26,7 @@ async function render() {
   const tracked = mirror?.jobs || [];
   const keys = new Set(tracked.map(j => linkKey(j.link)).filter(Boolean));
   const waiting = outbox.filter(o => o.type === 'upsert' && !keys.has(linkKey(o.job.link))).map(o => ({ ...o.job, pending: true }));
+  const grades = await get('grades', {});
   const notes = outbox.filter(o => o.type === 'note').length;
 
   const active = tracked.filter(ACTIVE).length;
@@ -50,7 +51,7 @@ async function render() {
     box.append(el('div', { className: 'job' + (j.pending ? ' pending' : '') },
       el('div', { className: 't' }, title),
       el('div', { className: 'm', textContent: [j.company, j.site, j.date].filter(Boolean).join(' · ') }),
-      el('div', { className: 'stage', textContent: j.pending ? 'Waiting to sync' : j.stage })));
+      el('div', { className: 'stage', textContent: (j.pending ? 'Waiting to sync' : j.stage) + (grades[linkKey(j.link)] ? ` · Grade ${grades[linkKey(j.link)].grade} (${grades[linkKey(j.link)].score})` : '') })));
   }
 }
 
@@ -69,7 +70,7 @@ async function runOnPage(action, button) {
   if (!tabId) { status.textContent = 'No page to work on.'; return; }
   button.disabled = true;
   status.className = 'hint mt8';
-  status.textContent = action === 'save' ? 'Saving...' : 'Filling...';
+  status.textContent = action === 'save' ? 'Saving...' : action === 'grade' ? 'Grading...' : 'Filling...';
   const res = await chrome.runtime.sendMessage({ type: 'runOnTab', action, tabId });
   button.disabled = false;
   status.className = 'hint mt8' + (res?.ok ? ' ok' : ' err');
@@ -78,11 +79,12 @@ async function runOnPage(action, button) {
 }
 
 $('savePage').addEventListener('click', (e) => runOnPage('save', e.currentTarget));
+$('gradePage').addEventListener('click', (e) => runOnPage('grade', e.currentTarget));
 $('fillPage').addEventListener('click', (e) => runOnPage('autofill', e.currentTarget));
 $('q').addEventListener('input', render);
 $('openTracker').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'openTracker' }));
 $('profile').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('matcher').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('pages/matcher.html') }));
-chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.mirror || ch.outbox)) render(); });
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.mirror || ch.outbox || ch.grades)) render(); });
 
 render();

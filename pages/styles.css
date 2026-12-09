@@ -55,3 +55,4 @@ pre{white-space:pre-wrap;font:inherit}
 /* popup: "This page" actions (any site) */
 .here{padding:10px 12px;margin-bottom:4px}
 .here .row .btn{flex:1}
+#pageStatus{white-space:pre-line}
