@@ -26,10 +26,10 @@ AUTOFILL APPLICATION FORMS (YOU STILL SUBMIT)
 • Save answers to common long questions ("Why this company?") and reuse them.
 • Every filled field gets a gold outline so you can check it. SEWE AI never clicks Submit.
 
-TRACK EVERY APPLICATION
-• The toolbar popup lists all your jobs. Search them, filter by stage and move them from Saved → Applied → Interview → Offer.
-• Export to CSV for Excel or Google Sheets, or import a CSV from another tracker.
-• Works with the free SEWE AI web app (jonathansewe.com/sewe-ai) for pipeline charts.
+ONE TRACKER
+• Saved jobs go straight into the free SEWE AI web app (jonathansewe.com/sewe-ai): stages, notes, CSV export and pipeline charts, all in one list.
+• If the tracker isn't open, saves wait in the extension and arrive the next time you open it.
+• The toolbar popup shows your tracker at a glance and what's still waiting to sync.
 
 MATCH YOUR RESUME WITH AI
 • "Match with AI" sends the posting and your resume to Claude and returns a 0–100 fit score, strengths, gaps with fixes, missing keywords, answers to application questions and a cover letter draft.
@@ -59,7 +59,8 @@ Regenerate with `python3 store/screenshots.py`. They use demo data and demo page
 Help the user track job applications and fill job application forms from their own saved profile.
 
 **Permission justifications:**
-- `storage`: stores the user's saved jobs, profile and settings on their own computer.
+- `storage`: stores the user's profile and settings, jobs waiting to be added to the tracker, and a read-only copy of the tracker list, on their own computer.
+- Host permission and content script on `https://jonathansewe.com/sewe-ai/*`: hands saved jobs to the user's SEWE AI tracker page in the same browser, and finds an already open tracker tab. Nothing is sent to a server.
 - Host permission `https://api.anthropic.com/*`: sends the job description and resume to Claude, only when the user clicks "Analyze match", using the user's own API key.
 - Content scripts on LinkedIn Jobs, Handshake, Greenhouse, Lever and Workday: show the Save / Match / Autofill panel and read or fill the page only when the user clicks one of its buttons.
 

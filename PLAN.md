@@ -1,6 +1,6 @@
 # SEWE AI Extension · Build plan
 
-Status (Nov 27, 2026): v2.0.1 shipped (fixes unreadable toast text on light pages). M4 assets ready: privacy policy page, STORE.md, screenshots, `scripts/package.sh`. Save job (LinkedIn, Handshake), autofill (Greenhouse, Lever, Workday), popup, CSV, AI matcher. 34/34 checks pass in `tests/e2e.py` on sample pages. **Not yet verified on real sites or with a real API key.**
+Status (Dec 9, 2026): v2.1.0 in review: one tracker (milestone S below), 50/50 checks pass. v2.0.1 shipped (fixes unreadable toast text on light pages). M4 assets ready: privacy policy page, STORE.md, screenshots, `scripts/package.sh`. Save job (LinkedIn, Handshake), autofill (Greenhouse, Lever, Workday), popup, CSV, AI matcher. 34/34 checks pass in `tests/e2e.py` on sample pages. **Not yet verified on real sites or with a real API key.**
 
 Rules for every milestone:
 - Never auto-submit an application. Fill only.
@@ -28,7 +28,7 @@ Both sides accept a message only from the same window and the `https://jonathans
 
 ### S1 · Web app bridge (jonathansewe.com repo, PR)
 Checks, written before the code:
-1. `node --test sewe-ai/tests/`: `applyOps` adds a new job; an upsert for a link already tracked fills only blank fields and keeps stage, notes and date; `note` appends by id and by link; a repeated op id is not applied twice; malformed and unknown ops are dropped without throwing.
+1. `node --test 'sewe-ai/tests/*.test.mjs'`: `applyOps` adds a new job; an upsert for a link already tracked fills only blank fields and keeps stage, notes and date; `note` appends by id and by link; a repeated op id is not applied twice; malformed and unknown ops are dropped without throwing.
 2. Browser: messages from another origin, or without the source tag, are ignored.
 3. Browser: the web app shows "Chrome extension connected" and a toast with what was added; the page still has 0 CSP violations.
 
@@ -68,7 +68,7 @@ Done when: you have a list of failures plus real HTML fixtures.
 
 Done when: every real fixture passes, and so do all existing checks.
 
-## M2 · v2.1 Resume upload + more ATS (Claude Code)
+## M2 · v2.2 Resume upload + more ATS (Claude Code)
 - Options page: store one resume PDF (≤ 5 MB) in `chrome.storage.local`. Add the `unlimitedStorage` permission if needed.
 - Autofill attaches it to the resume `<input type="file">` using `DataTransfer`, and only when that input is empty.
 - Add Ashby (`jobs.ashbyhq.com`) and SmartRecruiters (`jobs.smartrecruiters.com`) to the matches and rules.
@@ -76,7 +76,7 @@ Done when: every real fixture passes, and so do all existing checks.
 
 Done when: tests cover the file attach and both new sites.
 
-## M3 · v2.2 Gmail response matching (Claude Code, needs Jonathan for Google setup)
+## M3 · v2.3 Gmail response matching (Claude Code, needs Jonathan for Google setup)
 - Jonathan: create a Google Cloud project, enable the Gmail API, create a Chrome extension OAuth client ID, scope `gmail.readonly`.
 - Extension: use `chrome.identity.getAuthToken` and search recent mail from each tracked company's domain or name.
 - Claude classifies each email (rejection, interview request, offer, other) and suggests a stage change. The user confirms the change; it never moves a stage silently.

@@ -2,7 +2,7 @@
 
 Run:  python3 store/screenshots.py    → store/screenshots/*.png
 """
-import json, shutil, sys, tempfile
+import json, time, shutil, sys, tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from PIL import Image, ImageDraw, ImageFont
@@ -81,7 +81,7 @@ def main():
         jobs = [{"id": f"demo{i}", "company": c, "title": t, "link": f"https://example.com/{i}", "site": s, "location": l, "pay": pay,
                  "date": f"2026-11-{20 + i:02d}", "stage": st, "notes": "", "createdAt": f"2026-11-{20 + i:02d}T12:00:00Z",
                  "updatedAt": f"2026-11-{26 - i:02d}T12:00:00Z"} for i, (c, t, l, pay, s, st) in enumerate(JOBS)]
-        sw.evaluate(f"chrome.storage.local.set({json.dumps({'profile': PROFILE, 'jobs': jobs, 'apiKey': 'sk-demo', 'model': 'claude-haiku-5-5', 'resume': 'Alex Rivera. TypeScript, React, Node, PostgreSQL, Python.'})})")
+        sw.evaluate(f"chrome.storage.local.set({json.dumps({'profile': PROFILE, 'mirror': {'jobs': jobs, 'syncedAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}, 'apiKey': 'sk-demo', 'model': 'claude-haiku-5-5', 'resume': 'Alex Rivera. TypeScript, React, Node, PostgreSQL, Python.'})})")
 
         shadow = "document.querySelector('#sewe-ai-host').shadowRoot"
 
@@ -94,7 +94,7 @@ def main():
         tmp = Path(pdir) / "popup.png"
         pop.screenshot(path=str(tmp))
         pop.close()
-        frame(tmp, "Every application, one list", "Change stages, search, export to CSV for your spreadsheet.", "3-tracker.png")
+        frame(tmp, "Every application, one list", "Saves land in your SEWE AI tracker. Stages, notes and CSV live there.", "3-tracker.png")
 
         # 1. Save job
         pg = ctx.new_page()
