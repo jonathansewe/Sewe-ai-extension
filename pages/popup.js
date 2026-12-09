@@ -1,90 +1,63 @@
-import { STAGES, loadJobs, saveJobs, toCsv, jobsFromCsv, mergeJobs } from '../lib/store.js';
+// Read-only view: jobs from the web app tracker (mirror) plus saves still waiting to sync (outbox).
+// Editing happens in the tracker at jonathansewe.com/sewe-ai, so there is only one list to keep right.
+import { get, linkKey, ACTIVE } from '../lib/store.js';
 
 const $ = (id) => document.getElementById(id);
-let jobs = [];
-
-for (const s of STAGES) $('stageFilter').append(new Option(s, s));
 
 function el(tag, props = {}, ...kids) {
   const n = Object.assign(document.createElement(tag), props);
   n.append(...kids);
   return n;
 }
+const safeUrl = (u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
 
-function render() {
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (!isFinite(s)) return 'never';
+  if (s < 90) return 'just now';
+  if (s < 5400) return Math.round(s / 60) + ' min ago';
+  if (s < 129600) return Math.round(s / 3600) + ' h ago';
+  return Math.round(s / 86400) + ' days ago';
+}
+
+async function render() {
+  const mirror = await get('mirror', null);
+  const outbox = await get('outbox', []);
+  const tracked = mirror?.jobs || [];
+  const keys = new Set(tracked.map(j => linkKey(j.link)).filter(Boolean));
+  const waiting = outbox.filter(o => o.type === 'upsert' && !keys.has(linkKey(o.job.link))).map(o => ({ ...o.job, pending: true }));
+  const notes = outbox.filter(o => o.type === 'note').length;
+
+  const active = tracked.filter(ACTIVE).length;
+  $('count').textContent = mirror ? `${tracked.length} in your tracker · ${active} active` : 'Open the tracker once to connect';
+  const parts = [];
+  if (mirror) parts.push(`Synced ${ago(mirror.syncedAt)}.`);
+  if (waiting.length || notes) parts.push(`${waiting.length + notes} change${waiting.length + notes === 1 ? '' : 's'} waiting: open the tracker to sync.`);
+  $('sync').textContent = parts.join(' ');
+
   const q = $('q').value.trim().toLowerCase();
-  const st = $('stageFilter').value;
-  const list = jobs
-    .filter(j => (!st || j.stage === st) && (!q || (j.company + ' ' + j.title).toLowerCase().includes(q)))
-    .sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-  $('count').textContent = `${jobs.length} job${jobs.length === 1 ? '' : 's'} tracked`;
+  const list = [...waiting, ...tracked.slice().sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))]
+    .filter(j => !q || (j.company + ' ' + j.title).toLowerCase().includes(q));
   const box = $('jobs');
   box.replaceChildren();
   if (!list.length) {
-    box.append(el('div', { className: 'empty', textContent: jobs.length ? 'No jobs match.' : 'No jobs yet. Open a job on LinkedIn or Handshake and click "Save job".' }));
+    box.append(el('div', { className: 'empty', textContent: tracked.length || waiting.length ? 'No jobs match.' : 'No jobs yet. Open a job on LinkedIn or Handshake and click "Save job".' }));
     return;
   }
-  for (const j of list) {
-    const stage = el('select', { title: 'Stage' }, ...STAGES.map(s => new Option(s, s, false, s === j.stage)));
-    stage.addEventListener('change', async () => {
-      j.stage = stage.value;
-      j.updatedAt = new Date().toISOString();
-      if (j.stage === 'Applied' && !j.date) j.date = new Date().toISOString().slice(0, 10);
-      await persist();
-    });
-    const del = el('button', { className: 'btn small', textContent: 'Delete', title: 'Delete this job' });
-    del.addEventListener('click', async () => {
-      if (!confirm(`Delete ${j.title || 'this job'}${j.company ? ' @ ' + j.company : ''}?`)) return;
-      jobs = jobs.filter(x => x.id !== j.id);
-      await persist();
-    });
-    const title = j.link ? el('a', { href: j.link, target: '_blank', rel: 'noopener', textContent: j.title || 'Untitled role' }) : document.createTextNode(j.title || 'Untitled role');
-    box.append(el('div', { className: 'job' },
+  for (const j of list.slice(0, 50)) {
+    const url = safeUrl(j.link);
+    const title = url ? el('a', { href: url, target: '_blank', rel: 'noopener noreferrer', textContent: j.title || 'Untitled role' }) : document.createTextNode(j.title || 'Untitled role');
+    box.append(el('div', { className: 'job' + (j.pending ? ' pending' : '') },
       el('div', { className: 't' }, title),
-      el('div', { className: 'm', textContent: [j.company, j.location, j.pay, j.site].filter(Boolean).join(' · ') }),
-      el('div', { className: 'row', style: 'margin-top:6px' }, stage, del, el('span', { className: 'hint', textContent: j.date || '' })),
-    ));
+      el('div', { className: 'm', textContent: [j.company, j.site, j.date].filter(Boolean).join(' · ') }),
+      el('div', { className: 'stage', textContent: j.pending ? 'Waiting to sync' : j.stage })));
   }
-}
-
-async function persist() {
-  await saveJobs(jobs);
-  chrome.runtime.sendMessage({ type: 'refreshBadge' });
-  render();
 }
 
 $('q').addEventListener('input', render);
-$('stageFilter').addEventListener('change', render);
-
-$('export').addEventListener('click', () => {
-  const blob = new Blob([toCsv(jobs)], { type: 'text/csv;charset=utf-8' });
-  const a = el('a', { href: URL.createObjectURL(blob), download: `sewe-ai-jobs-${new Date().toISOString().slice(0, 10)}.csv` });
-  document.body.append(a);
-  a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
-  $('msg').textContent = 'Exported. Import this file in the web app to see the dashboard.';
-});
-
-$('importBtn').addEventListener('click', () => $('importFile').click());
-$('importFile').addEventListener('change', async (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  try {
-    const incoming = jobsFromCsv(await file.text());
-    jobs = mergeJobs(jobs, incoming);
-    await persist();
-    $('msg').textContent = `Imported ${incoming.length} row${incoming.length === 1 ? '' : 's'}.`;
-  } catch (err) {
-    $('msg').innerHTML = '';
-    $('msg').append(el('span', { className: 'err', textContent: 'Import failed: ' + err.message }));
-  }
-  e.target.value = '';
-});
-
+$('openTracker').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'openTracker' }));
 $('profile').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('matcher').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('pages/matcher.html') }));
+chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.mirror || ch.outbox)) render(); });
 
-chrome.storage.onChanged.addListener(async (ch) => { if (ch.jobs) { jobs = await loadJobs(); render(); } });
-
-jobs = await loadJobs();
 render();

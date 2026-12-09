@@ -44,3 +44,10 @@ li{margin:3px 0}
 .sev-critical{color:var(--bad)}.sev-moderate{color:var(--gold)}.sev-minor{color:var(--muted)}
 pre{white-space:pre-wrap;font:inherit}
 .answers .a{margin-bottom:10px}
+
+/* popup: read-only tracker view */
+.btn.wide{width:100%;justify-content:center;margin:12px 0 4px}
+.mt8{margin-top:8px}
+.job .stage{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--gold);margin-top:4px}
+.job.pending{border-style:dashed}
+.job.pending .stage{color:var(--muted)}

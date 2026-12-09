@@ -9,24 +9,17 @@
 <div class="wrap">
   <div class="brand">
     <div class="logo">SA</div>
-    <div><b>SEWE AI</b><small id="count">0 jobs</small></div>
+    <div><b>SEWE AI</b><small id="count">Your tracker</small></div>
   </div>
-  <div class="row">
-    <input id="q" type="search" placeholder="Search company or title" style="flex:1">
-    <select id="stageFilter" style="width:auto"><option value="">All stages</option></select>
-  </div>
+  <button class="btn solid wide" id="openTracker">Open tracker</button>
+  <p class="hint" id="sync" role="status"></p>
+  <input id="q" type="search" placeholder="Search company or title">
   <div class="jobs" id="jobs"></div>
   <div class="row">
-    <button class="btn solid" id="export">Export CSV</button>
-    <button class="btn" id="importBtn">Import CSV</button>
-    <input id="importFile" type="file" accept=".csv,text/csv" hidden>
-  </div>
-  <div class="row" style="margin-top:8px">
     <button class="btn" id="profile">Profile</button>
     <button class="btn" id="matcher">AI Matcher</button>
-    <a class="btn" href="https://jonathansewe.com/sewe-ai/" target="_blank" rel="noopener" style="text-decoration:none">Web app</a>
   </div>
-  <p class="hint" id="msg" style="margin-top:8px" role="status"></p>
+  <p class="hint mt8">Edit stages, notes and CSV in the tracker. This list is a read-only copy.</p>
 </div>
 <script type="module" src="popup.js"></script>
 </body>

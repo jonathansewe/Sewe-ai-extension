@@ -1,4 +1,4 @@
-import { get, loadJobs, saveJobs } from '../lib/store.js';
+import { get } from '../lib/store.js';
 
 const $ = (id) => document.getElementById(id);
 let controller = null;
@@ -38,7 +38,7 @@ function show({ result, usage, servedBy }) {
     return d;
   }));
   $('cover').textContent = result.cover_letter;
-  $('saveScore').hidden = !posting?.jobId;
+  $('saveScore').hidden = !(posting?.jobId || posting?.link);
   $('meta').textContent = `${servedBy} · ${usage.input_tokens + usage.output_tokens} tokens`;
 }
 
@@ -76,14 +76,13 @@ $('run').addEventListener('click', async () => {
 $('stop').addEventListener('click', () => controller?.abort());
 $('copyCover').addEventListener('click', async () => { await navigator.clipboard.writeText($('cover').textContent); $('copyCover').textContent = 'Copied'; });
 
+// The note goes into the web app tracker (the only job list) via the extension's outbox.
+// Same line format as the web app's own "Save score to tracked job".
 $('saveScore').addEventListener('click', async () => {
-  const jobs = await loadJobs();
-  const j = jobs.find(x => x.id === posting.jobId);
-  if (!j || !last) return;
-  const line = `AI match ${last.match_score}/100 (${new Date().toISOString().slice(0, 10)}): ${last.verdict}`;
-  j.notes = j.notes ? j.notes + '\n' + line : line;
-  j.updatedAt = new Date().toISOString();
-  await saveJobs(jobs);
-  $('saveScore').textContent = 'Saved ✓';
+  if (!last) return;
+  const text = `[AI match ${last.match_score}/100 · ${new Date().toISOString().slice(0, 10)}] ${last.verdict}`;
+  const res = await chrome.runtime.sendMessage({ type: 'enqueueNote', match: { id: posting.jobId, link: posting.link }, text });
+  if (!res?.ok) { $('status').className = 'err'; $('status').textContent = 'Could not save the score: ' + (res?.error || 'unknown error'); return; }
+  $('saveScore').textContent = res.trackerOpen ? 'Saved to tracker ✓' : 'Saved ✓ (syncs when you open the tracker)';
   $('saveScore').disabled = true;
 });

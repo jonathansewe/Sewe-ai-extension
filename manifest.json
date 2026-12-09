@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SEWE AI",
-  "version": "2.0.1",
-  "description": "Save jobs from LinkedIn and Handshake, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.",
+  "version": "2.1.0",
+  "description": "Save jobs from LinkedIn and Handshake into your SEWE AI tracker, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.",
   "homepage_url": "https://jonathansewe.com/sewe-ai/",
   "icons": {
     "16": "icons/icon16.png",
@@ -22,7 +22,8 @@
     "storage"
   ],
   "host_permissions": [
-    "https://api.anthropic.com/*"
+    "https://api.anthropic.com/*",
+    "https://jonathansewe.com/sewe-ai/*"
   ],
   "content_scripts": [
     {
@@ -42,6 +43,16 @@
       ],
       "run_at": "document_idle",
       "all_frames": true
+    },
+    {
+      "matches": [
+        "https://jonathansewe.com/sewe-ai/*"
+      ],
+      "js": [
+        "content/bridge.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
     }
   ],
   "content_security_policy": {
