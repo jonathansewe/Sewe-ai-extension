@@ -51,3 +51,7 @@ pre{white-space:pre-wrap;font:inherit}
 .job .stage{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--gold);margin-top:4px}
 .job.pending{border-style:dashed}
 .job.pending .stage{color:var(--muted)}
+
+/* popup: "This page" actions (any site) */
+.here{padding:10px 12px;margin-bottom:4px}
+.here .row .btn{flex:1}

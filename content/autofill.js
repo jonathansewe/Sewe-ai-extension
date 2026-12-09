@@ -1,6 +1,14 @@
-// Autofill for application forms (Greenhouse, Lever, Workday). Exposes window.SEWE_AUTOFILL.
-// Rule: fill only, never submit. Fields that already have a value are left alone.
+// Autofill for application forms on any site. Exposes window.SEWE_AUTOFILL.
+// Rule: fill only, never submit, never click, never tick a checkbox or radio. Fields that already have a value are left alone.
 (() => {
+  // The HTML autocomplete standard says exactly what a field wants; trust it before guessing from labels.
+  const AUTOCOMPLETE = {
+    'given-name': 'firstName', 'family-name': 'lastName', 'name': 'fullName', 'email': 'email',
+    'tel': 'phone', 'tel-national': 'phone', 'address-line1': 'address', 'street-address': 'address',
+    'address-level2': 'city', 'address-level1': 'state', 'postal-code': 'zip', 'country': 'country',
+    'country-name': 'country', 'organization': 'currentCompany', 'organization-title': 'currentTitle', 'url': 'website',
+  };
+
   // Ordered: specific rules before generic ones ("first name" before "name").
   // Each rule: [regex on the field's description, profile key, optional exclude regex]
   const RULES = [
@@ -29,16 +37,23 @@
     [/pronoun/, 'pronouns'],
   ];
 
-  function describe(el) {
-    const bits = [];
+  // Fields can live inside shadow roots, so look labels up in the field's own root.
+  const rootOf = (el) => { const r = el.getRootNode(); return r && r.querySelector ? r : document; };
+
+  function labelText(el) {
+    const root = rootOf(el);
     if (el.id) {
-      const l = document.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-      if (l) bits.push(l.textContent);
+      const l = root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+      if (l) return l.textContent;
     }
-    const wrap = el.closest('label');
-    if (wrap) bits.push(wrap.textContent);
+    return el.closest('label')?.textContent || '';
+  }
+
+  function describe(el) {
+    const bits = [labelText(el)];
+    const root = rootOf(el);
     const lb = el.getAttribute('aria-labelledby');
-    if (lb) lb.split(/\s+/).forEach(id => { const n = document.getElementById(id); if (n) bits.push(n.textContent); });
+    if (lb) lb.split(/\s+/).forEach(id => { const n = root.getElementById ? root.getElementById(id) : document.getElementById(id); if (n) bits.push(n.textContent); });
     bits.push(el.getAttribute('aria-label'), el.placeholder, el.name, el.id, el.getAttribute('data-automation-id'), el.autocomplete);
     // Lever / Workday put the question text in a nearby container, not a <label>.
     const q = el.closest('.application-question, .field, [data-automation-id^="formField"], fieldset, li');
@@ -83,32 +98,55 @@
     return '';
   }
 
+  // Short human name for a field, for the "still needed" list.
+  function shortLabel(el) {
+    const t = (labelText(el) || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || 'a field')
+      .replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim();
+    return t.length > 60 ? t.slice(0, 57) + '...' : t;
+  }
+
+  // All form fields in the page, including inside open shadow roots (skipping SEWE AI's own panel).
+  function allFields(root = document, out = []) {
+    out.push(...root.querySelectorAll('input, textarea, select'));
+    for (const n of root.querySelectorAll('*')) {
+      if (n.shadowRoot && n.id !== 'sewe-ai-host') allFields(n.shadowRoot, out);
+    }
+    return out;
+  }
+
+  const isRequired = (el) => el.required || el.getAttribute('aria-required') === 'true';
+
   function fill(profile) {
-    const fields = [...document.querySelectorAll('input, textarea, select')].filter(el => {
+    const all = allFields().filter(el => visible(el) && !el.closest('#sewe-ai-host'));
+    const fields = all.filter(el => {
       const t = (el.type || '').toLowerCase();
-      if (['hidden', 'file', 'checkbox', 'radio', 'submit', 'button', 'image', 'reset', 'password', 'search'].includes(t)) return false;
-      return visible(el) && !el.closest('#sewe-ai-host');
+      return !['hidden', 'file', 'checkbox', 'radio', 'submit', 'button', 'image', 'reset', 'password', 'search'].includes(t);
     });
     const filled = [];
     const skipped = [];
+    const needed = [];
+    let total = 0;
     for (const el of fields) {
       if (el.tagName === 'SELECT' ? el.selectedIndex > 0 : el.value.trim()) continue;
       const desc = describe(el);
       if (!desc) continue;
+      total++;
       let value = '';
       let key = '';
+      const ac = (el.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).pop();
+      if (AUTOCOMPLETE[ac]) { key = AUTOCOMPLETE[ac]; value = profileValue(profile, key); }
       // Long-form questions: user's saved answers win.
-      if (el.tagName === 'TEXTAREA') { value = matchAnswer(desc, profile.answers); key = value ? 'answer' : ''; }
-      if (!value) {
+      if (!value && el.tagName === 'TEXTAREA') { value = matchAnswer(desc, profile.answers); if (value) key = 'answer'; }
+      if (!value && !key) {
         for (const [re, k, ex] of RULES) {
           if (re.test(desc) && !(ex && ex.test(desc))) { key = k; value = profileValue(profile, k); break; }
         }
       }
       if (!value && el.tagName !== 'TEXTAREA') { value = matchAnswer(desc, profile.answers); if (value) key = 'answer'; }
-      if (!value) { if (key) skipped.push(key); continue; }
+      if (!value) { if (key) skipped.push(key); if (isRequired(el)) needed.push(shortLabel(el)); continue; }
       if (el.tagName === 'SELECT') {
         const opt = pickOption(el, value);
-        if (!opt) { skipped.push(key); continue; }
+        if (!opt) { skipped.push(key); if (isRequired(el)) needed.push(shortLabel(el)); continue; }
         setValue(el, opt.value);
       } else {
         setValue(el, value);
@@ -117,8 +155,29 @@
       el.style.outlineOffset = '1px';
       filled.push(key);
     }
-    return { filled: filled.length, keys: filled, skipped };
+    // Required checkboxes and radio groups are left for the user (certifications must be theirs).
+    const groups = new Set();
+    for (const el of all) {
+      const t = (el.type || '').toLowerCase();
+      if ((t !== 'checkbox' && t !== 'radio') || !isRequired(el)) continue;
+      const group = t === 'radio' ? (el.name || el) : el;
+      if (groups.has(group)) continue;
+      groups.add(group);
+      const checked = t === 'radio' && el.name ? !!rootOf(el).querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`) : el.checked;
+      if (!checked) needed.push(shortLabel(el));
+    }
+    return { filled: filled.length, total, keys: filled, skipped, needed };
   }
 
-  window.SEWE_AUTOFILL = { fill, describe };
+  // One message for the toast and the popup. Results from several frames can be merged first.
+  function summary(r) {
+    if (!r || !r.total && !r.needed?.length) return 'No empty form fields found on this page. If the form is on a later step, open it and try again.';
+    const head = r.filled
+      ? `Filled ${r.filled} of ${r.total} empty field${r.total === 1 ? '' : 's'} (gold outline).`
+      : `Filled 0 of ${r.total} empty field${r.total === 1 ? '' : 's'}: none matched your profile.`;
+    const need = r.needed?.length ? ` Still needed from you: ${r.needed.slice(0, 5).join('; ')}${r.needed.length > 5 ? ` and ${r.needed.length - 5} more` : ''}.` : '';
+    return head + need + ' Upload your resume, review everything, then click Submit yourself.';
+  }
+
+  window.SEWE_AUTOFILL = { fill, describe, summary };
 })();

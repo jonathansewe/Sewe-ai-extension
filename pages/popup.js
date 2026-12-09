@@ -41,7 +41,7 @@ async function render() {
   const box = $('jobs');
   box.replaceChildren();
   if (!list.length) {
-    box.append(el('div', { className: 'empty', textContent: tracked.length || waiting.length ? 'No jobs match.' : 'No jobs yet. Open a job on LinkedIn or Handshake and click "Save job".' }));
+    box.append(el('div', { className: 'empty', textContent: tracked.length || waiting.length ? 'No jobs match.' : 'No jobs yet. Open any job posting and click "Save this job".' }));
     return;
   }
   for (const j of list.slice(0, 50)) {
@@ -54,6 +54,31 @@ async function render() {
   }
 }
 
+// "This page": act on the tab the popup was opened from. Clicking the toolbar icon is what gives
+// SEWE AI access to that tab (activeTab). ?tab=<id> is used by the end-to-end tests.
+async function targetTab() {
+  const forced = Number(new URLSearchParams(location.search).get('tab'));
+  if (forced) return forced;
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  return tab?.id;
+}
+
+async function runOnPage(action, button) {
+  const status = $('pageStatus');
+  const tabId = await targetTab();
+  if (!tabId) { status.textContent = 'No page to work on.'; return; }
+  button.disabled = true;
+  status.className = 'hint mt8';
+  status.textContent = action === 'save' ? 'Saving...' : 'Filling...';
+  const res = await chrome.runtime.sendMessage({ type: 'runOnTab', action, tabId });
+  button.disabled = false;
+  status.className = 'hint mt8' + (res?.ok ? ' ok' : ' err');
+  status.textContent = res?.ok ? res.message : (res?.error || 'Something went wrong.');
+  if (res?.needsProfile) chrome.runtime.openOptionsPage();
+}
+
+$('savePage').addEventListener('click', (e) => runOnPage('save', e.currentTarget));
+$('fillPage').addEventListener('click', (e) => runOnPage('autofill', e.currentTarget));
 $('q').addEventListener('input', render);
 $('openTracker').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'openTracker' }));
 $('profile').addEventListener('click', () => chrome.runtime.openOptionsPage());

@@ -96,6 +96,88 @@ async function openTracker() {
   return { ok: true };
 }
 
+// ---- Any site: save or autofill the current tab on a click (popup) or a keyboard shortcut ----
+// Uses activeTab: Chrome grants access to that one tab only after the user acts, so the extension
+// needs no "all websites" permission. Fill only, never submit.
+const PAGE_SCRIPTS = ['content/scrape.js', 'content/autofill.js'];
+const NO_ACCESS = 'Chrome did not give SEWE AI access to this page. Open the job page, click the SEWE AI icon (or press the shortcut) there, then try again.';
+const BLOCKED_PAGE = 'Chrome does not let extensions run on this page (browser pages, the Chrome Web Store and PDFs). Open the job posting itself.';
+
+function accessError(e) {
+  const m = String(e?.message || e);
+  if (/cannot be scripted|chrome:\/\/|extensions gallery|webstore|chrome-extension:|edge:\/\//i.test(m)) return BLOCKED_PAGE;
+  if (/permission|cannot access|host/i.test(m)) return NO_ACCESS;
+  return 'Could not run on this page: ' + m;
+}
+
+// Inject into every frame we can reach; fall back to the top frame. Chrome silently skips frames from
+// other sites unless they are in host_permissions, which is why the job sites are listed there too:
+// a company careers page often embeds the Greenhouse/Lever/Workday form in an iframe.
+async function injectPage(tabId) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, files: PAGE_SCRIPTS });
+    return true;
+  } catch {
+    await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_SCRIPTS });
+    return false;
+  }
+}
+
+async function pageToast(tabId, msg) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content/panel.js'] });
+    await chrome.scripting.executeScript({ target: { tabId }, func: (m) => window.SEWE_PANEL?.toast(m), args: [msg] });
+  } catch { /* the popup shows the message anyway */ }
+}
+
+async function autofillTab(tabId) {
+  const profile = await get('profile', null);
+  if (!profile?.email) return { ok: false, needsProfile: true, error: 'Set up your profile first: popup → Profile.' };
+  let allFrames;
+  try { allFrames = await injectPage(tabId); } catch (e) { return { ok: false, error: accessError(e) }; }
+  const runs = await chrome.scripting.executeScript({
+    target: { tabId, allFrames },
+    func: (p) => (window.SEWE_AUTOFILL ? window.SEWE_AUTOFILL.fill(p) : null),
+    args: [profile],
+  });
+  const merged = { filled: 0, total: 0, needed: [] };
+  for (const r of runs.map(x => x.result).filter(Boolean)) {
+    merged.filled += r.filled; merged.total += r.total; merged.needed.push(...(r.needed || []));
+  }
+  const [{ result: message }] = await chrome.scripting.executeScript({
+    target: { tabId }, func: (r) => window.SEWE_AUTOFILL.summary(r), args: [merged],
+  });
+  await pageToast(tabId, message);
+  return { ok: true, ...merged, message };
+}
+
+async function saveTab(tabId) {
+  let scraped;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_SCRIPTS });
+    [{ result: scraped }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => window.SEWE_SCRAPE.scrapeJob() });
+  } catch (e) { return { ok: false, error: accessError(e) }; }
+  const { job, description } = scraped || {};
+  if (!job?.title && !job?.company) return { ok: false, error: 'No job title or company found on this page. Open the posting itself, not a search list.' };
+  const res = await serial(() => saveJob(job, description));
+  const what = [job.title || 'Untitled role', job.company].filter(Boolean).join(' @ ');
+  const message = res.trackerOpen ? 'Added to your tracker: ' + what + '.' : 'Saved: ' + what + '. It goes into your SEWE AI tracker the next time you open it.';
+  await pageToast(tabId, message);
+  return { ...res, job, message };
+}
+
+const runOnTab = (tabId, action) => (action === 'autofill' ? autofillTab(tabId) : action === 'save' ? saveTab(tabId) : Promise.resolve({ ok: false, error: 'unknown action' }));
+
+chrome.commands?.onCommand.addListener((command, tab) => {
+  if (!tab?.id) return;
+  runOnTab(tab.id, command === 'autofill-page' ? 'autofill' : command === 'save-page' ? 'save' : '')
+    .then(r => { if (r?.needsProfile) chrome.runtime.openOptionsPage(); })
+    .catch(() => {});
+});
+
+// Only the extension's own pages (popup) may ask to run on a tab.
+const fromExtensionPage = (sender) => sender?.id === chrome.runtime.id && typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+
 // Bridge messages are accepted only from the content script running on the tracker page itself.
 const fromTracker = (sender) => typeof sender?.url === 'string' && sender.url.startsWith(TRACKER_URL) && !!sender.tab;
 
@@ -111,6 +193,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         case 'mirror':
           if (!fromTracker(sender)) return reply({ ok: false, error: 'not from tracker' });
           return reply(await serial(async () => { await setMirror(msg.jobs); await updateBadge(); return { ok: true }; }));
+        case 'runOnTab':
+          if (!fromExtensionPage(sender)) return reply({ ok: false, error: 'not allowed' });
+          return reply(await runOnTab(Number(msg.tabId), msg.action));
         case 'openTracker': return reply(await openTracker());
         case 'openMatcher': {
           // Don't add the job to the tracker just for matching; link to it only if already tracked.

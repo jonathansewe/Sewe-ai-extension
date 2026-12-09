@@ -11,7 +11,15 @@
     <div class="logo">SA</div>
     <div><b>SEWE AI</b><small id="count">Your tracker</small></div>
   </div>
-  <button class="btn solid wide" id="openTracker">Open tracker</button>
+  <div class="card here">
+    <div class="hint">This page</div>
+    <div class="row mt8">
+      <button class="btn solid" id="savePage">Save this job</button>
+      <button class="btn" id="fillPage">Autofill this page</button>
+    </div>
+    <p class="hint mt8" id="pageStatus" role="status">Works on any job site. You review and click Submit yourself. Shortcuts: Alt+Shift+S save, Alt+Shift+F autofill.</p>
+  </div>
+  <button class="btn wide" id="openTracker">Open tracker</button>
   <p class="hint" id="sync" role="status"></p>
   <input id="q" type="search" placeholder="Search company or title">
   <div class="jobs" id="jobs"></div>

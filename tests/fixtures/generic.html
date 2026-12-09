@@ -1,0 +1,29 @@
+<!DOCTYPE html><html><head><title>Apply: Security Analyst | Contoso Careers</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Security Analyst","hiringOrganization":{"@type":"Organization","name":"Contoso"},"jobLocation":{"@type":"Place","address":{"addressLocality":"Jersey City","addressRegion":"NJ"}},"description":"<p>Monitor alerts in our SIEM. $70,000 - $85,000 per year.</p>"}</script>
+</head><body>
+<h1>Security Analyst</h1>
+<!-- An unknown careers site: no ATS markup. Some fields are only identifiable by the autocomplete attribute. -->
+<form id="apply" onsubmit="window.__submitted=true;return false">
+  <div><span>Field A</span><input name="f_a1" autocomplete="given-name" required></div>
+  <div><span>Field B</span><input name="f_a2" autocomplete="family-name" required></div>
+  <div><label for="em">Email address *</label><input id="em" type="email" required></div>
+  <div><span>Field C</span><input name="f_c" autocomplete="section-apply tel"></div>
+  <div><label for="ct">City</label><input id="ct"></div>
+  <div><span>Field D</span><input name="f_d" autocomplete="postal-code"></div>
+  <div><label for="clear">Do you hold an active security clearance? *</label><input id="clear" required></div>
+  <div><label for="why">Tell us about an incident you handled *</label><textarea id="why" required></textarea></div>
+  <sewe-test-field></sewe-test-field>
+  <div><label><input type="checkbox" id="cert" required> I certify that the information above is true *</label></div>
+  <button type="button" id="next" onclick="window.__clicked=true">Next</button>
+  <button type="submit">Submit application</button>
+</form>
+<iframe src="https://ads.other-example.org/frame.html" width="10" height="10"></iframe>
+<script>
+customElements.define('sewe-test-field', class extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: 'open' });
+    r.innerHTML = '<label for="li">LinkedIn profile URL</label><input id="li">';
+  }
+});
+</script>
+</body></html>

@@ -1,10 +1,14 @@
-// Floating SEWE AI panel on supported job sites. Buttons: Save job, Match with AI, Autofill (forms only).
+// Floating SEWE AI panel. Loads by itself on the job sites in manifest.json, and on any other page
+// after you use the popup or a shortcut there. Buttons: Save job, Match with AI, Autofill (forms only).
 (() => {
-  if (window.top !== window && !/greenhouse|lever|workday/.test(location.hostname)) return;
+  // Application forms are often embedded in an iframe from the applicant tracking system.
+  if (window.top !== window && !/greenhouse|lever|workday|ashbyhq|smartrecruiters|workable|jobvite|icims/.test(location.hostname)) return;
   if (document.getElementById('sewe-ai-host')) return;
 
-  const isForm = () => /greenhouse\.io|lever\.co|myworkday/.test(location.hostname)
-    && document.querySelectorAll('input[type="email"], input[name*="email" i], input[autocomplete="email"], input[data-automation-id*="email" i], input[name*="name" i]').length > 0;
+  // A page counts as an application form when it asks for an email address or a name.
+  const FORM_FIELDS = 'input[type="email"], input[autocomplete~="email"], input[autocomplete~="given-name"], input[name*="email" i], input[id*="email" i], input[data-automation-id*="email" i], input[data-automation-id*="firstName" i], input[name*="first_name" i], input[name*="firstname" i]';
+  const isForm = () => [...document.querySelectorAll(FORM_FIELDS)].some(el => el.type !== 'hidden' && el.getClientRects().length > 0)
+    || (/greenhouse\.io|lever\.co|myworkday/.test(location.hostname) && document.querySelector('input[name*="name" i]'));
 
   const host = document.createElement('div');
   host.id = 'sewe-ai-host';
@@ -43,7 +47,7 @@
     }
     t.style.display = 'block';
     clearTimeout(timer);
-    timer = setTimeout(() => { t.style.display = 'none'; }, action ? 8000 : 4500);
+    timer = setTimeout(() => { t.style.display = 'none'; }, action || msg.length > 120 ? 9000 : 4500);
   }
   const send = (msg) => new Promise((resolve) => chrome.runtime.sendMessage(msg, resolve));
 
@@ -71,11 +75,11 @@
       await send({ type: 'openOptions' });
       return;
     }
-    const r = window.SEWE_AUTOFILL.fill(profile);
-    toast(r.filled
-      ? `Filled ${r.filled} field${r.filled > 1 ? 's' : ''} (gold outline). Upload your resume, review everything, then click Submit yourself.`
-      : 'No empty fields matched your profile on this step.');
+    toast(window.SEWE_AUTOFILL.summary(window.SEWE_AUTOFILL.fill(profile)));
   });
+
+  // The popup and the keyboard shortcuts report their results here.
+  window.SEWE_PANEL = { toast };
 
   // Workday and LinkedIn are single-page apps: forms appear after load, so keep checking.
   const refresh = () => { $('fill').hidden = !isForm(); };
