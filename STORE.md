@@ -6,7 +6,7 @@ Copy these fields into the Chrome Web Store Developer Dashboard. Limits are note
 SEWE AI: Job Application Tracker & Autofill
 
 ## Summary [132 chars]
-Save jobs from LinkedIn and Handshake, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.
+Save jobs from any job site, autofill application forms from your profile, and match postings to your resume with Claude.
 
 ## Category
 Workflow & Planning (alternative: Tools)
@@ -18,13 +18,14 @@ English (United States)
 SEWE AI is a job-search sidekick that lives in your browser.
 
 SAVE JOBS IN ONE CLICK
-• On LinkedIn and Handshake job pages, click "Save job" and SEWE AI records the title, company, location, pay, link and date.
+• On any job posting, click the SEWE AI icon and "Save this job" (or press Alt+Shift+S). SEWE AI records the title, company, location, pay, link and date. On LinkedIn and Handshake a Save button sits right on the page.
 • Saving the same posting twice never creates a duplicate.
 
 AUTOFILL APPLICATION FORMS (YOU STILL SUBMIT)
-• On Greenhouse, Lever and Workday forms, "Autofill" fills empty fields from your profile: name, email, phone, address, links, school, current company, and work authorization and sponsorship answers.
+• On any application form, "Autofill this page" (or Alt+Shift+F) fills empty fields from your profile: name, email, phone, address, links, school, current company, and work authorization and sponsorship answers. On Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Workable, Jobvite and iCIMS the button sits right on the page.
+• It tells you how many fields it filled and which required questions are still yours to answer.
 • Save answers to common long questions ("Why this company?") and reuse them.
-• Every filled field gets a gold outline so you can check it. SEWE AI never clicks Submit.
+• Every filled field gets a gold outline so you can check it. SEWE AI never clicks Submit or any other button, and never ticks checkboxes.
 
 ONE TRACKER
 • Saved jobs go straight into the free SEWE AI web app (jonathansewe.com/sewe-ai): stages, notes, CSV export and pipeline charts, all in one list.
@@ -62,7 +63,8 @@ Help the user track job applications and fill job application forms from their o
 - `storage`: stores the user's profile and settings, jobs waiting to be added to the tracker, and a read-only copy of the tracker list, on their own computer.
 - Host permission and content script on `https://jonathansewe.com/sewe-ai/*`: hands saved jobs to the user's SEWE AI tracker page in the same browser, and finds an already open tracker tab. Nothing is sent to a server.
 - Host permission `https://api.anthropic.com/*`: sends the job description and resume to Claude, only when the user clicks "Analyze match", using the user's own API key.
-- Content scripts on LinkedIn Jobs, Handshake, Greenhouse, Lever and Workday: show the Save / Match / Autofill panel and read or fill the page only when the user clicks one of its buttons.
+- `activeTab` and `scripting`: when the user clicks the toolbar icon (or presses a SEWE AI shortcut) on a job page, read that page to save the job or fill its form. Access ends when the user leaves the page. This replaces asking for access to all websites.
+- Content scripts and host permissions on LinkedIn Jobs, Handshake, Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Workable, Jobvite and iCIMS: show the Save / Match / Autofill panel, and read or fill the page only when the user clicks one of its buttons. The host permissions let Autofill reach these forms when a company's careers page embeds them in an iframe.
 
 **Remote code:** No. All code ships inside the package. The Anthropic SDK is bundled in `vendor/`.
 

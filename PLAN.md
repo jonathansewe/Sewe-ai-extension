@@ -1,12 +1,41 @@
 # SEWE AI Extension · Build plan
 
-Status (Dec 9, 2026): v2.1.0 in review: one tracker (milestone S below), 50/50 checks pass. v2.0.1 shipped (fixes unreadable toast text on light pages). M4 assets ready: privacy policy page, STORE.md, screenshots, `scripts/package.sh`. Save job (LinkedIn, Handshake), autofill (Greenhouse, Lever, Workday), popup, CSV, AI matcher. 34/34 checks pass in `tests/e2e.py` on sample pages. **Not yet verified on real sites or with a real API key.**
+Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review: 63/63 checks pass. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
 
 Rules for every milestone:
 - Never auto-submit an application. Fill only.
 - Every change ships with new or updated checks in `tests/e2e.py`, and all checks must pass before pushing.
 - Never put Claude session links (`claude.ai/code/session_...`) in commits, PRs or files. This repo is public.
 - Bump `version` in `manifest.json` and add a line to the README roadmap for each release.
+
+---
+
+## F1 · v2.2.0 Save and autofill on any job site (Claude Code)
+
+**Why:** v2.1 only ran on LinkedIn, Handshake, Greenhouse, Lever and Workday, because that was the v1 spec. That was a choice, not a technical limit. Jobs are posted everywhere.
+
+**How:**
+- Clicking the toolbar icon opens the popup with a **This page** section: **Save this job** and **Autofill this page**. Shortcuts: Alt+Shift+S saves, Alt+Shift+F fills.
+- Both use Chrome's `activeTab` + `scripting` permissions. The click (or shortcut) gives the extension access to that one tab until it navigates away. There is no "read and change all your data on all websites" permission, so no scary install warning and no code running on every site you visit.
+- After a run, the on-page panel appears on that page so results show as a toast.
+- The panel also appears on its own on more applicant tracking systems: Ashby, SmartRecruiters, Workable, Jobvite and iCIMS.
+- Autofill is better on unknown forms:
+  - It reads the standard `autocomplete` attribute first (given-name, email, tel, postal-code and so on).
+  - It looks inside open shadow DOM, which some ATS forms use.
+  - It reports "Filled X of Y empty fields" and names the required fields it left empty, so the review is quick.
+- **Submitting stays manual.** The extension never clicks Submit, Next or any button, and never ticks checkboxes or radio buttons. Certification boxes ("I certify this is true") must be ticked by you.
+
+**Not in F1:** one-tap approval of a batch of applications. Each application still needs its own Submit click on its own page, so a batch screen would save little. Revisit after M0 shows how long real reviews take.
+
+Checks in `tests/e2e.py`, written before the code. Generic sites are served from new fixtures. Tests load a copy of the extension with one extra host permission (`careers.example.com`), standing in for the access Chrome grants on a click, because a headless test can't click the toolbar.
+1. The real `manifest.json` has `activeTab` and `scripting`, and no `<all_urls>`, `*://*/*` or `http*://*/*` host permission.
+2. On an unknown careers site (`careers.example.com`), the popup's **Autofill this page** fills name, email, phone, city and postal code. It uses `autocomplete` attributes and labels, the form is not submitted, and the certification checkbox stays unticked.
+3. The result says "Filled X of Y" and names the required field it could not fill.
+4. A field inside an open shadow root is filled.
+5. The popup's **Save this job** on that site queues an upsert with the title and company from its JSON-LD, and the site is set to the host name.
+6. On a site with no access (`jobs.other-example.org`), the popup shows a clear "click the SEWE AI icon on that page first" message instead of failing silently.
+7. The panel appears by itself on an Ashby fixture, and Autofill fills it.
+8. All earlier checks still pass.
 
 ---
 
@@ -68,15 +97,13 @@ Done when: you have a list of failures plus real HTML fixtures.
 
 Done when: every real fixture passes, and so do all existing checks.
 
-## M2 · v2.2 Resume upload + more ATS (Claude Code)
+## M2 · v2.6 Resume upload (Claude Code)
 - Options page: store one resume PDF (≤ 5 MB) in `chrome.storage.local`. Add the `unlimitedStorage` permission if needed.
 - Autofill attaches it to the resume `<input type="file">` using `DataTransfer`, and only when that input is empty.
-- Add Ashby (`jobs.ashbyhq.com`) and SmartRecruiters (`jobs.smartrecruiters.com`) to the matches and rules.
-- Per-site field counter in the toast ("Filled 9 of 12 fields").
 
-Done when: tests cover the file attach and both new sites.
+Done when: tests cover the file attach.
 
-## M3 · v2.3 Gmail response matching (Claude Code, needs Jonathan for Google setup)
+## M3 · v2.7 Gmail response matching (Claude Code, needs Jonathan for Google setup)
 - Jonathan: create a Google Cloud project, enable the Gmail API, create a Chrome extension OAuth client ID, scope `gmail.readonly`.
 - Extension: use `chrome.identity.getAuthToken` and search recent mail from each tracked company's domain or name.
 - Claude classifies each email (rejection, interview request, offer, other) and suggests a stage change. The user confirms the change; it never moves a stage silently.
