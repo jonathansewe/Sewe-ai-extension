@@ -84,6 +84,7 @@ $('fillPage').addEventListener('click', (e) => runOnPage('autofill', e.currentTa
 $('q').addEventListener('input', render);
 $('openTracker').addEventListener('click', () => chrome.runtime.sendMessage({ type: 'openTracker' }));
 $('profile').addEventListener('click', () => chrome.runtime.openOptionsPage());
+$('search').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('pages/search.html') }));
 $('matcher').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('pages/matcher.html') }));
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && (ch.mirror || ch.outbox || ch.grades)) render(); });
 

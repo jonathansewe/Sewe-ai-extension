@@ -1,6 +1,6 @@
 # SEWE AI Extension · Build plan
 
-Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review (PR #2). F2 (v2.3.0, job grading) in review, stacked on F1. F3 (v2.4.0, model choice) in review, stacked on F2. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
+Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review (PR #2). F2 (v2.3.0, job grading) in review, stacked on F1. F3 (v2.4.0, model choice) in review, stacked on F2. F4 (v2.5.0, job search) in review, stacked on F3. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
 
 Rules for every milestone:
 - Never auto-submit an application. Fill only.
@@ -36,6 +36,21 @@ Checks in `tests/e2e.py`, written before the code. Generic sites are served from
 6. On a site with no access (`jobs.other-example.org`), the popup shows a clear "click the SEWE AI icon on that page first" message instead of failing silently.
 7. The panel appears by itself on an Ashby fixture, and Autofill fills it.
 8. All earlier checks still pass.
+
+---
+
+## F4 · v2.5.0 Job search over public company boards (Claude Code)
+
+**Decision (Jonathan, Dec 11):** build company job boards now. LinkedIn and Handshake: only what their terms allow, which means saving a job while you browse. No scraping, no background fetching.
+
+**How:** **Job search** page (popup button). You paste a company's careers link; it is recognised as Greenhouse, Lever or Ashby and stored as `{ats, slug}`. **Search** (one click, nothing runs in the background) fetches each company's official public JSON feed, filters by title include / exclude and location, shows newest first, and offers **Save** (to the tracker) and **Grade** per job, plus **Grade shown jobs** (capped at 10 per click, since each call costs money). Already-tracked jobs show "In tracker".
+- New host permissions, exact hosts only: `boards-api.greenhouse.io`, `api.lever.co`, `api.ashbyhq.com`. Extension-page CSP `connect-src` lists the same hosts.
+- Only `https` board links; jobs without an https link or with `isListed: false` are dropped; job HTML is converted to text with `DOMParser` and never rendered.
+- Nothing from your profile is sent to the boards. Requests carry no cookies and no referrer.
+
+**Adding more boards later** (one parser + one host each): SmartRecruiters, Workable, Recruitee, BambooHR, all with public posting feeds. Verify each feed's current terms before building. Sites with an official API that needs a key (USAJobs, Adzuna) need a key field in Profile.
+
+**Never:** LinkedIn or Indeed search pages, Handshake pages, anything behind a login, or any background polling.
 
 ---
 

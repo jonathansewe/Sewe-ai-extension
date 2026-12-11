@@ -181,14 +181,12 @@ const signature = (...parts) => {
   return (h >>> 0).toString(36);
 };
 
-async function gradeTab(tabId) {
+// Grade a posting we already have the text of (from a page we scraped, or from a company job board).
+async function gradePosting(job, description) {
   const [apiKey, resume, profile] = [await get('apiKey', ''), await get('resume', ''), await get('profile', {})];
   if (!apiKey || !resume) return { ok: false, needsProfile: true, error: 'Add your resume and Anthropic API key first: popup → Profile.' };
-  const { scraped, error } = await scrapeTab(tabId);
-  if (error) return { ok: false, error };
-  const { job, description } = scraped || {};
   if (!job?.title && !job?.company) return { ok: false, error: 'No job title or company found on this page. Open the posting itself, not a search list.' };
-  if ((description || '').length < 80) return { ok: false, error: 'Could not read a job description on this page. Open the full posting and try again.' };
+  if ((description || '').length < 80) return { ok: false, error: 'Could not read a job description. Open the full posting and try again.' };
 
   const model = await modelFor('grade');
   const key = linkKey(job.link) || 'page:' + signature(job.title, job.company);
@@ -221,9 +219,15 @@ async function gradeTab(tabId) {
   const lines = [`${grade.grade} · ${grade.score}/100 · ${grade.recommendation.toUpperCase()}: ${what}`, grade.summary];
   if (grade.blockers.length) lines.push('Blockers: ' + grade.blockers.join('; ') + (grade.capped ? ' (score capped)' : ''));
   if (grade.concerns.length) lines.push('Watch: ' + grade.concerns.join('; '));
-  const message = lines.join('\n');
-  await pageToast(tabId, `${grade.grade} (${grade.score}/100): ${grade.summary}`);
-  return { ok: true, grade, job, message, cached: !!grade.cached };
+  return { ok: true, grade, job, message: lines.join('\n'), cached: !!grade.cached };
+}
+
+async function gradeTab(tabId) {
+  const { scraped, error } = await scrapeTab(tabId);
+  if (error) return { ok: false, error };
+  const res = await gradePosting(scraped?.job, scraped?.description);
+  if (res.ok) await pageToast(tabId, `${res.grade.grade} (${res.grade.score}/100): ${res.grade.summary}`);
+  return res;
 }
 
 const runOnTab = (tabId, action) => (action === 'autofill' ? autofillTab(tabId) : action === 'save' ? saveTab(tabId) : action === 'grade' ? gradeTab(tabId) : Promise.resolve({ ok: false, error: 'unknown action' }));
@@ -256,6 +260,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         case 'runOnTab':
           if (!fromExtensionPage(sender)) return reply({ ok: false, error: 'not allowed' });
           return reply(await runOnTab(Number(msg.tabId), msg.action));
+        case 'gradePosting':
+          if (!fromExtensionPage(sender)) return reply({ ok: false, error: 'not allowed' });
+          return reply(await gradePosting(cleanJob(msg.job), String(msg.description || '').slice(0, 30000)));
         case 'openTracker': return reply(await openTracker());
         case 'openMatcher': {
           // Don't add the job to the tracker just for matching; link to it only if already tracked.
