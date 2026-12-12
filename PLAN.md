@@ -1,6 +1,6 @@
 # SEWE AI Extension · Build plan
 
-Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review: 63/63 checks pass. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
+Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review (PR #2). F2 (v2.3.0, job grading) in review, stacked on F1: 76/76 checks pass. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
 
 Rules for every milestone:
 - Never auto-submit an application. Fill only.
@@ -36,6 +36,19 @@ Checks in `tests/e2e.py`, written before the code. Generic sites are served from
 6. On a site with no access (`jobs.other-example.org`), the popup shows a clear "click the SEWE AI icon on that page first" message instead of failing silently.
 7. The panel appears by itself on an Ashby fixture, and Autofill fills it.
 8. All earlier checks still pass.
+
+---
+
+## F2 · v2.3.0 Job grading (Claude Code)
+
+**Why:** saving and filling are cheap; the expensive part is deciding which jobs deserve an application. A grade tells you in one glance, before you spend 20 minutes.
+
+**How:** popup **Grade this job** on any job page. One small Claude call (default model: Haiku 5.5, short structured answer) scores the posting 0-100 against your resume, a few profile facts (education, graduation date, current role, home location, work authorization, sponsorship) and a new **What I want** box in Profile. Result: letter A-F, apply / tailor / skip, one-line reason, up to 3 matches, up to 3 concerns, and **blockers**. A blocker (visa mismatch, required location, clearance or licence, pay under your floor) caps the score at 45 and forces "skip", so a perfect skills match you cannot legally take never shows as an A.
+- Cached per posting link, keyed on the posting text, resume and preferences. Same inputs = no API call.
+- Email, phone, street address and links are never sent for grading.
+- Tracked or waiting-to-sync jobs get the grade as a note. Grades also show in the popup list.
+- Cost control: posting text capped at 12,000 characters; answer capped at 1,200 tokens.
+- Model choice per step arrives in F3; until then grading is fixed to Haiku 5.5.
 
 ---
 

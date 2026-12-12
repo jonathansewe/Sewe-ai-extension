@@ -1,4 +1,4 @@
-# SEWE AI · Chrome extension (v2.2)
+# SEWE AI · Chrome extension (v2.3)
 
 Save jobs from any job site in one click, autofill application forms from your profile, and score any posting against your resume with Claude.
 
@@ -78,6 +78,7 @@ The test loads the unpacked extension into headless Chrome and drives it on samp
 
 - **v2.1** ✅ One tracker: saved jobs sync into the web app.
 - **v2.2** ✅ Any site: save and autofill on any job page from the toolbar or a shortcut; Ashby, SmartRecruiters, Workable, Jobvite and iCIMS; "Filled X of Y" and the list of required fields left for you.
+- **v2.3** ✅ Job grading: "Grade this job" in the popup scores any posting A to F against your resume, profile and a new "What I want" box. Hard blockers (visa, location, pay floor) cap the score. Uses the cheapest model by default; grades are cached so the same posting never costs twice.
 - **v2.3** Job grading: score each saved job against your resume and profile, with reasons.
 - **v2.4** Choose the Claude model for each AI step (grading, answers, cover letters) with the expected cost.
 - **v2.5** Job search: suggest matching postings to save.

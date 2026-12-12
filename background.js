@@ -2,6 +2,9 @@
 // This worker queues changes in the `outbox` and is its only writer, so saves from many tabs never
 // overwrite each other. content/bridge.js hands the outbox to the open web app and reports back.
 import { get, set, remove, uid, linkKey, normalizeJob, TRACKER_URL, ACTIVE } from './lib/store.js';
+import { gradeJob } from './lib/grade.js'; // static: service workers cannot use dynamic import()
+
+const MAX_GRADES = 300;
 
 const TRACKER_MATCH = TRACKER_URL + '*';
 const JOB_FIELDS = ['company', 'title', 'link', 'site', 'location', 'pay', 'date', 'stage', 'notes'];
@@ -151,12 +154,17 @@ async function autofillTab(tabId) {
   return { ok: true, ...merged, message };
 }
 
-async function saveTab(tabId) {
-  let scraped;
+async function scrapeTab(tabId) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: PAGE_SCRIPTS });
-    [{ result: scraped }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => window.SEWE_SCRAPE.scrapeJob() });
-  } catch (e) { return { ok: false, error: accessError(e) }; }
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: () => window.SEWE_SCRAPE.scrapeJob() });
+    return { scraped: result };
+  } catch (e) { return { error: accessError(e) }; }
+}
+
+async function saveTab(tabId) {
+  const { scraped, error } = await scrapeTab(tabId);
+  if (error) return { ok: false, error };
   const { job, description } = scraped || {};
   if (!job?.title && !job?.company) return { ok: false, error: 'No job title or company found on this page. Open the posting itself, not a search list.' };
   const res = await serial(() => saveJob(job, description));
@@ -166,7 +174,58 @@ async function saveTab(tabId) {
   return { ...res, job, message };
 }
 
-const runOnTab = (tabId, action) => (action === 'autofill' ? autofillTab(tabId) : action === 'save' ? saveTab(tabId) : Promise.resolve({ ok: false, error: 'unknown action' }));
+// Same posting text + same resume/preferences -> same grade, so re-grading is free. Anything changed -> grade again.
+const signature = (...parts) => {
+  let h = 2166136261;
+  for (const ch of parts.join('\u0001')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+};
+
+async function gradeTab(tabId) {
+  const [apiKey, resume, profile] = [await get('apiKey', ''), await get('resume', ''), await get('profile', {})];
+  if (!apiKey || !resume) return { ok: false, needsProfile: true, error: 'Add your resume and Anthropic API key first: popup → Profile.' };
+  const { scraped, error } = await scrapeTab(tabId);
+  if (error) return { ok: false, error };
+  const { job, description } = scraped || {};
+  if (!job?.title && !job?.company) return { ok: false, error: 'No job title or company found on this page. Open the posting itself, not a search list.' };
+  if ((description || '').length < 80) return { ok: false, error: 'Could not read a job description on this page. Open the full posting and try again.' };
+
+  const key = linkKey(job.link) || 'page:' + signature(job.title, job.company);
+  const sig = signature(description, resume, profile?.preferences || '', profile?.workAuth || '', profile?.sponsorship || '', profile?.city || '');
+  const grades = await get('grades', {});
+  let grade = grades[key]?.sig === sig ? { ...grades[key], cached: true } : null;
+  if (!grade) {
+    try {
+      grade = await gradeJob({ apiKey, job: { ...job, description }, resume, profile });
+    } catch (e) {
+      return { ok: false, error: e?.status === 401 ? 'Invalid API key. Check it in Profile.' : 'Grading failed: ' + (e?.message || e) };
+    }
+    grade.at = new Date().toISOString(); grade.sig = sig;
+    await serial(async () => {
+      const cur = await get('grades', {});
+      cur[key] = { ...grade, title: str(job.title, 200), company: str(job.company, 200) };
+      const keep = Object.entries(cur).sort((a, b) => (b[1].at || '').localeCompare(a[1].at || '')).slice(0, MAX_GRADES);
+      await set('grades', Object.fromEntries(keep));
+    });
+    // Tracked or waiting-to-sync jobs get the grade as a note, in the same style as the AI match score.
+    const mirror = (await get('mirror', null))?.jobs || [];
+    const lk = linkKey(job.link);
+    const tracked = lk && mirror.find(j => linkKey(j.link) === lk);
+    const pending = lk && (await get('outbox', [])).some(o => o.type === 'upsert' && linkKey(o.job.link) === lk);
+    if (tracked || pending) {
+      await serial(() => enqueueNote({ id: tracked?.id || '', link: job.link }, `[AI grade ${grade.grade} ${grade.score}/100 · ${grade.at.slice(0, 10)}] ${grade.summary}`));
+    }
+  }
+  const what = [job.title || 'Untitled role', job.company].filter(Boolean).join(' @ ');
+  const lines = [`${grade.grade} · ${grade.score}/100 · ${grade.recommendation.toUpperCase()}: ${what}`, grade.summary];
+  if (grade.blockers.length) lines.push('Blockers: ' + grade.blockers.join('; ') + (grade.capped ? ' (score capped)' : ''));
+  if (grade.concerns.length) lines.push('Watch: ' + grade.concerns.join('; '));
+  const message = lines.join('\n');
+  await pageToast(tabId, `${grade.grade} (${grade.score}/100): ${grade.summary}`);
+  return { ok: true, grade, job, message, cached: !!grade.cached };
+}
+
+const runOnTab = (tabId, action) => (action === 'autofill' ? autofillTab(tabId) : action === 'save' ? saveTab(tabId) : action === 'grade' ? gradeTab(tabId) : Promise.resolve({ ok: false, error: 'unknown action' }));
 
 chrome.commands?.onCommand.addListener((command, tab) => {
   if (!tab?.id) return;
