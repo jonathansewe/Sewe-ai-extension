@@ -1,4 +1,5 @@
 import { get, set } from '../lib/store.js';
+import { cost, money, label } from '../lib/prices.js';
 
 const $ = (id) => document.getElementById(id);
 const PROFILE_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'state', 'zip', 'country',
@@ -31,6 +32,9 @@ $('form').addEventListener('submit', async (e) => {
   await set('resume', $('resume').value);
   await set('apiKey', $('apiKey').value.trim());
   await set('model', $('model').value);
+  await set('preferences', $('preferences').value.trim());
+  await set('gradeModel', $('gradeModel').value);
+  await set('autoGrade', $('autoGrade').checked);
   $('status').textContent = 'Saved ✓';
   $('status').className = 'ok';
   setTimeout(() => { $('status').textContent = ''; }, 2500);
@@ -46,3 +50,16 @@ answers.forEach(answerRow);
 $('resume').value = await get('resume', '');
 $('apiKey').value = await get('apiKey', '');
 $('model').value = await get('model', 'claude-opus-5-5');
+$('preferences').value = await get('preferences', '');
+$('gradeModel').value = await get('gradeModel', '');
+$('autoGrade').checked = await get('autoGrade', false);
+
+// Typical grade: system prompt + resume + a 6,000-character posting in, about 1,500 tokens out (reasoning included).
+function showGradeCost() {
+  const model = $('gradeModel').value || $('model').value;
+  const inTok = Math.round((1500 + $('resume').value.length + 6000 + $('preferences').value.length) / 4);
+  const per = cost(model, inTok, 1500);
+  $('gradeCost').textContent = per == null ? '' : `About ${money(per)} per job with ${label(model)} (${money(per * 100)} per 100 jobs).`;
+}
+for (const id of ['gradeModel', 'model', 'resume', 'preferences']) $(id).addEventListener('input', showGradeCost);
+showGradeCost();

@@ -101,7 +101,9 @@
     const ld = fromJsonLd();
     const gen = generic();
     const pick = (k) => specific[k] || ld[k] || gen[k] || '';
-    const description = pick('description').slice(0, 30000);
+    // A one-line JSON-LD description is useless for grading; fall back to the page text then.
+    const ldDesc = (ld.description || '').length >= 200 ? ld.description : '';
+    const description = (specific.description || ldDesc || gen.description || ld.description || '').slice(0, 30000);
     const job = {
       title: pick('title'),
       company: pick('company'),

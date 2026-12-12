@@ -26,6 +26,7 @@ PAGES = {
     "https://jobs.lever.co/": "lever.html",
     "https://acme.wd5.myworkdayjobs.com/": "workday.html",
     "https://careers.example.com/embed": "embed.html",
+    "https://careers.example.com/jobs/77": "job77.html",
     "https://careers.example.com/": "generic.html",        # unknown careers site (test copy has access, as after a click)
     "https://jobs.other-example.org/": "other.html",       # unknown site with no access granted
     "https://ads.other-example.org/": "other.html",        # cross-origin iframe inside generic.html, no access
@@ -40,6 +41,8 @@ FAKE_RESULT = {
     "missing_keywords": ["proptech"], "answers": [{"question": "Why us?", "answer": "Because..."}],
     "cover_letter": "Dear team,\n\nI build things.",
 }
+FAKE_GRADE = {"score": 74, "fit": "good", "reasons": ["Python and SQL match the resume", "Entry-level, fits a new grad"],
+              "dealbreakers": ["On-site five days a week in Boston; you asked for NYC or remote"]}
 passed, failed = [], []
 
 
@@ -124,7 +127,9 @@ def main():
                 if key == "bad-key":
                     return r.fulfill(status=401, content_type="application/json", headers={"access-control-allow-origin": "*"},
                                      body=json.dumps({"type": "error", "error": {"type": "authentication_error", "message": "invalid x-api-key"}}))
-                return r.fulfill(status=200, content_type="text/event-stream", headers={"access-control-allow-origin": "*"}, body=sse(FAKE_RESULT))
+                grading = "You grade job postings" in json.dumps(body.get("system", ""))
+                return r.fulfill(status=200, content_type="text/event-stream", headers={"access-control-allow-origin": "*"},
+                                 body=sse(FAKE_GRADE if grading else FAKE_RESULT))
             if url.startswith(("https://fonts.googleapis.com/", "https://fonts.gstatic.com/")):
                 return r.fulfill(status=200, content_type="text/css", body="")
             if url.startswith("https://jonathansewe.com/"):
@@ -189,7 +194,7 @@ def main():
         color = li.evaluate("getComputedStyle(document.querySelector('#sewe-ai-host').shadowRoot.getElementById('toast')).color")
         check("toast text is light on dark (readable on any site)", color == "rgb(233, 234, 236)", color)
         check("toast says it syncs when the tracker opens", "next time you open" in toast, toast)
-        li_ops = [o for o in ext_get(sw, "outbox", []) if o["job"].get("site") == "LinkedIn"]
+        li_ops = [o for o in ext_get(sw, "outbox", []) if o.get("job", {}).get("site") == "LinkedIn"]
         j = li_ops[0]["job"] if li_ops else {}
         check("LinkedIn job queued as one upsert op", len(li_ops) == 1 and li_ops[0]["type"] == "upsert" and li_ops[0]["id"], json.dumps(li_ops))
         check("no extension-only job list", ext_get(sw, "jobs") is None)
@@ -200,7 +205,7 @@ def main():
         check("LinkedIn date is today", j.get("date") == time.strftime("%Y-%m-%d", time.gmtime()), j.get("date"))
         shadow_click(li, "save")
         li.wait_for_timeout(500)
-        li_ops = [o for o in ext_get(sw, "outbox", []) if o["job"].get("site") == "LinkedIn"]
+        li_ops = [o for o in ext_get(sw, "outbox", []) if o.get("job", {}).get("site") == "LinkedIn"]
         check("re-save does not queue a duplicate", len(li_ops) == 1, str(len(li_ops)))
         badge = sw.evaluate("chrome.action.getBadgeText({})")
         check("badge counts jobs waiting to sync", badge == "2", badge)
@@ -223,7 +228,7 @@ def main():
         check("GH form NOT submitted", gh.evaluate("!window.__submitted"))
         shadow_click(gh, "save")
         gh.wait_for_timeout(600)
-        g = next((o["job"] for o in ext_get(sw, "outbox", []) if o["job"].get("site") == "Greenhouse"), {})
+        g = next((o.get("job", {}) for o in ext_get(sw, "outbox", []) if o.get("job", {}).get("site") == "Greenhouse"), {})
         check("GH JSON-LD scrape", g.get("title") == "Data Engineer" and g.get("company") == "Northwind" and g.get("location") == "Brooklyn, NY"
               and g.get("pay") == "$90,000–110,000/yr", json.dumps(g))
 
@@ -289,7 +294,7 @@ def main():
         pop.goto(base + "popup.html")
         pop.wait_for_selector(".job")
         check("popup lists the 4 tracker jobs", pop.locator(".job").count() == 4, str(pop.locator(".job").count()))
-        check("popup has no stage/delete/CSV controls", pop.locator(".job select, .job button, #export, #importFile").count() == 0)
+        check("popup has no stage/delete/CSV controls", pop.locator(".job select, .job button:not(.grade-btn):not(.grade-chip), #export, #importFile").count() == 0)
         tabs_before = len(ctx.pages)
         pop.click("#openTracker")
         pop.wait_for_timeout(500)
@@ -404,6 +409,73 @@ def main():
         ab.wait_for_timeout(300)
         got = ab.evaluate("() => [...document.querySelectorAll('input')].map(i => i.value)")
         check("Ashby: panel shows by itself and fills", got == ["Test User", "test@example.com", "555-0100"] and not ab.evaluate("!!window.__submitted"), json.dumps(got))
+
+        # ---- F2 Job grading ----
+        def grade_calls():
+            return [c for c in api_calls if "You grade job postings" in json.dumps(c["body"].get("system", ""))]
+        check("auto-grade is off by default: saving made no grading call", len(grade_calls()) == 0, str(len(grade_calls())))
+        sw.evaluate("chrome.storage.local.set({apiKey: 'sk-test'})")
+        descs = ext_get(sw, "descriptions", {})
+        li_key = "https://www.linkedin.com/jobs/view/4012345678"
+        check("saved posting text kept for grading", "real estate finance" in descs.get(li_key, {}).get("text", ""), json.dumps(list(descs)))
+        opt = ctx.new_page()
+        opt.goto(base + "options.html")
+        opt.fill("#preferences", "Entry-level data or AI roles. NYC or remote only.")
+        opt.select_option("#gradeModel", "claude-haiku-5-5")
+        cost_text = opt.text_content("#gradeCost")
+        check("options show cost per grade for the chosen model", "per job with Haiku 5.5" in cost_text, cost_text)
+        opt.check("#autoGrade")
+        opt.click("button[type=submit]")
+        opt.wait_for_selector("#status.ok")
+        st = sw.evaluate("chrome.storage.local.get(['autoGrade', 'gradeModel', 'preferences'])")
+        check("grading settings saved", st.get("autoGrade") is True and st.get("gradeModel") == "claude-haiku-5-5" and "NYC" in st.get("preferences", ""), json.dumps(st))
+        opt.close()
+
+        j7 = ctx.new_page()
+        j7.goto("https://careers.example.com/jobs/77")
+        j7.wait_for_load_state()
+        res = popup_for(tab_id("https://careers.example.com/jobs/77*"), "save")
+        k77 = "https://careers.example.com/jobs/77"
+        g77 = wait_until(lambda: ext_get(sw, "grades", {}).get(k77), 10)
+        check("auto-grade on save: grade stored with score, fit and reasons", bool(g77) and g77.get("score") == 74 and g77.get("fit") == "good"
+              and len(g77.get("reasons", [])) == 2 and g77.get("dealbreakers"), json.dumps(g77))
+        gc = grade_calls()[-1]["body"] if grade_calls() else {}
+        user_msg = json.dumps(gc.get("messages", ""))
+        check("grading call: chosen model, low effort, JSON schema", gc.get("model") == "claude-haiku-5-5"
+              and gc.get("output_config", {}).get("effort") == "low" and gc.get("output_config", {}).get("format", {}).get("type") == "json_schema",
+              json.dumps({k: gc.get(k) for k in ("model", "output_config")})[:300])
+        check("grading call sends posting, resume and preferences", "Airflow" in user_msg and "Built a SIEM" in user_msg
+              and "NYC or remote only" in user_msg and "Authorized to work in the US: Yes" in user_msg, user_msg[:300])
+        check("grade cost recorded from usage", g77 and abs((g77.get("cost") or 0) - (1200 * 0.10 + 400 * 0.50) / 1e6) < 1e-9, str(g77 and g77.get("cost")))
+        note = wait_until(lambda: next((x.get("notes", "") for x in app_jobs(tr) if x["title"] == "Junior Data Engineer" and "[Grade 74/100" in x.get("notes", "")), None))
+        check("grade lands in the job's notes in the tracker", bool(note) and "Haiku 5.5" in note and "Watch out: On-site" in note, str(note))
+        n_before = len(grade_calls())
+        res = popup_for(tab_id("https://careers.example.com/jobs/77*"), "save")
+        j7.wait_for_timeout(800)
+        check("re-saving a graded job does not grade it again", len(grade_calls()) == n_before, f"{n_before} -> {len(grade_calls())}")
+
+        pop = ctx.new_page()
+        pop.set_viewport_size({"width": 400, "height": 700})
+        pop.goto(base + "popup.html")
+        pop.wait_for_selector(".grade-chip")
+        chip = pop.locator(".grade-chip").first
+        check("popup shows the grade chip", chip.text_content() == "74 · good", chip.text_content())
+        chip.click()
+        why = pop.locator(".why").first.text_content()
+        check("chip opens the reasons and the dealbreaker", "Python and SQL" in why and "Watch out: On-site" in why, why)
+        # Grade on demand: the LinkedIn job was saved before auto-grade was on.
+        sw.evaluate("chrome.storage.local.set({apiKey: 'bad-key'})")
+        btn = pop.locator(".job", has_text="Applied AI Engineer").locator(".grade-btn")
+        check("Grade button on an ungraded job with saved text", btn.count() == 1, str(btn.count()))
+        btn.click()
+        pop.wait_for_selector(".job:has-text('Applied AI Engineer') .err")
+        err = pop.locator(".job", has_text="Applied AI Engineer").locator(".err").text_content()
+        check("bad key: grade error shown on the job", "Invalid API key" in err, err)
+        sw.evaluate("chrome.storage.local.set({apiKey: 'sk-test'})")
+        pop.locator(".job", has_text="Applied AI Engineer").locator(".grade-btn").click()
+        pop.wait_for_selector(".job:has-text('Applied AI Engineer') .grade-chip", timeout=10000)
+        check("Try again grades it", ext_get(sw, "grades", {}).get(li_key, {}).get("score") == 74)
+        pop.close()
 
         ctx.close()
     shutil.rmtree(profile_dir, ignore_errors=True)

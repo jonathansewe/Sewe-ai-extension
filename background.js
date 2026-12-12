@@ -2,6 +2,8 @@
 // This worker queues changes in the `outbox` and is its only writer, so saves from many tabs never
 // overwrite each other. content/bridge.js hands the outbox to the open web app and reports back.
 import { get, set, remove, uid, linkKey, normalizeJob, TRACKER_URL, ACTIVE } from './lib/store.js';
+import { gradeJob } from './lib/ai.js';
+import { cost, label, money } from './lib/prices.js';
 
 const TRACKER_MATCH = TRACKER_URL + '*';
 const JOB_FIELDS = ['company', 'title', 'link', 'site', 'location', 'pay', 'date', 'stage', 'notes'];
@@ -58,8 +60,70 @@ async function saveJob(job, description) {
   else outbox.push(op);
   await set('outbox', outbox);
   await set('lastPosting', { jobId: tracked?.id || '', link: incoming.link, title: incoming.title, company: incoming.company, description: description || '' });
+  await keepDescription(key, description);
   await updateBadge();
+  const graded = !!(await get('grades', {}))[key]?.score;
+  if (key && !graded && await get('autoGrade', false)) gradeLink(incoming.link).catch(() => {}); // runs on after the reply
   return { ok: true, updated: !!tracked || pending >= 0, trackerOpen: await trackerOpen() };
+}
+
+// ---- Job grading (F2) ----
+const MAX_DESCRIPTIONS = 150;
+async function keepDescription(key, text) {
+  const t = str(text, 12000);
+  if (!key || t.length < 200) return;
+  const all = await get('descriptions', {});
+  all[key] = { text: t, at: new Date().toISOString() };
+  const keys = Object.keys(all).sort((a, b) => all[b].at.localeCompare(all[a].at));
+  for (const k of keys.slice(MAX_DESCRIPTIONS)) delete all[k];
+  await set('descriptions', all);
+}
+
+function preferencesText(profile, prefs) {
+  const p = profile || {};
+  return [
+    prefs && 'In their own words: ' + prefs,
+    (p.city || p.state) && `Lives in: ${[p.city, p.state].filter(Boolean).join(', ')}`,
+    p.workAuth && `Authorized to work in the US: ${p.workAuth}`,
+    p.sponsorship && `Needs visa sponsorship: ${p.sponsorship}`,
+    p.gradDate && `Graduation: ${p.gradDate}`,
+  ].filter(Boolean).join('\n');
+}
+
+const grading = new Set();
+async function gradeLink(link) {
+  const key = linkKey(link);
+  if (!key) return { ok: false, error: 'This job has no link to grade.' };
+  if (grading.has(key)) return { ok: false, error: 'Already grading this job.' };
+  const desc = (await get('descriptions', {}))[key]?.text;
+  if (!desc) return { ok: false, error: 'No job description saved. Open the posting and save it again.' };
+  const [apiKey, resume] = [await get('apiKey', ''), await get('resume', '')];
+  if (!apiKey || !resume) return { ok: false, needsProfile: true, error: 'Add your API key and resume in Profile first.' };
+  const model = await get('gradeModel', '') || await get('model', 'claude-opus-5-5');
+  grading.add(key);
+  let entry;
+  try {
+    const g = await gradeJob({ apiKey, model, jobDescription: desc, resume, preferences: preferencesText(await get('profile', {}), await get('preferences', '')) });
+    const served = g.servedBy || model;
+    entry = { score: g.score, fit: g.fit, reasons: g.reasons, dealbreakers: g.dealbreakers, model: served,
+      cost: cost(served, g.usage?.input_tokens || 0, g.usage?.output_tokens || 0), at: new Date().toISOString() };
+  } catch (e) {
+    entry = { error: e?.status === 401 ? 'Invalid API key. Check it in Profile.' : String(e?.message || e).slice(0, 200), at: new Date().toISOString() };
+  } finally {
+    grading.delete(key);
+  }
+  await serial(async () => {
+    const grades = await get('grades', {});
+    grades[key] = entry;
+    await set('grades', grades);
+  });
+  if (entry.error) return { ok: false, error: entry.error };
+  // The grade also goes into the job's notes in the web app tracker (the one job list).
+  const fit = entry.fit[0].toUpperCase() + entry.fit.slice(1);
+  const watch = entry.dealbreakers.length ? ' Watch out: ' + entry.dealbreakers.join('; ') + '.' : '';
+  const tracked = ((await get('mirror', null))?.jobs || []).find(j => linkKey(j.link) === key);
+  await serial(() => enqueueNote({ id: tracked?.id || '', link }, `[Grade ${entry.score}/100 · ${entry.at.slice(0, 10)} · ${label(entry.model)} · ${money(entry.cost)}] ${fit}: ${entry.reasons.join('; ')}.${watch}`));
+  return { ok: true, grade: entry };
 }
 
 async function enqueueNote(match, text) {
@@ -196,6 +260,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
         case 'runOnTab':
           if (!fromExtensionPage(sender)) return reply({ ok: false, error: 'not allowed' });
           return reply(await runOnTab(Number(msg.tabId), msg.action));
+        case 'gradeJob':
+          if (!fromExtensionPage(sender)) return reply({ ok: false, error: 'not allowed' });
+          return reply(await gradeLink(str(msg.link)));
         case 'openTracker': return reply(await openTracker());
         case 'openMatcher': {
           // Don't add the job to the tracker just for matching; link to it only if already tracked.
