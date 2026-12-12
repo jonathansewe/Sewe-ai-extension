@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SEWE AI",
-  "version": "2.1.0",
-  "description": "Save jobs from LinkedIn and Handshake into your SEWE AI tracker, autofill Greenhouse, Lever and Workday forms, and match postings to your resume with Claude.",
+  "version": "2.2.0",
+  "description": "Save jobs from any site into your SEWE AI tracker, autofill application forms from your profile (you always click Submit), and match postings to your resume with Claude.",
   "homepage_url": "https://jonathansewe.com/sewe-ai/",
   "icons": {
     "16": "icons/icon16.png",
@@ -19,11 +19,25 @@
     "type": "module"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab",
+    "scripting"
   ],
   "host_permissions": [
     "https://api.anthropic.com/*",
-    "https://jonathansewe.com/sewe-ai/*"
+    "https://jonathansewe.com/sewe-ai/*",
+    "https://www.linkedin.com/jobs/*",
+    "https://*.joinhandshake.com/*",
+    "https://boards.greenhouse.io/*",
+    "https://job-boards.greenhouse.io/*",
+    "https://jobs.lever.co/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://*.myworkdaysite.com/*",
+    "https://jobs.ashbyhq.com/*",
+    "https://jobs.smartrecruiters.com/*",
+    "https://apply.workable.com/*",
+    "https://jobs.jobvite.com/*",
+    "https://*.icims.com/*"
   ],
   "content_scripts": [
     {
@@ -34,7 +48,12 @@
         "https://job-boards.greenhouse.io/*",
         "https://jobs.lever.co/*",
         "https://*.myworkdayjobs.com/*",
-        "https://*.myworkdaysite.com/*"
+        "https://*.myworkdaysite.com/*",
+        "https://jobs.ashbyhq.com/*",
+        "https://jobs.smartrecruiters.com/*",
+        "https://apply.workable.com/*",
+        "https://jobs.jobvite.com/*",
+        "https://*.icims.com/*"
       ],
       "js": [
         "content/scrape.js",
@@ -55,6 +74,20 @@
       "all_frames": false
     }
   ],
+  "commands": {
+    "save-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Save the job on this page to your tracker"
+    },
+    "autofill-page": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Autofill this application form from your profile (never submits)"
+    }
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.anthropic.com"
   }

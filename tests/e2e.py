@@ -25,7 +25,15 @@ PAGES = {
     "https://boards.greenhouse.io/": "greenhouse.html",
     "https://jobs.lever.co/": "lever.html",
     "https://acme.wd5.myworkdayjobs.com/": "workday.html",
+    "https://careers.example.com/embed": "embed.html",
+    "https://careers.example.com/": "generic.html",        # unknown careers site (test copy has access, as after a click)
+    "https://jobs.other-example.org/": "other.html",       # unknown site with no access granted
+    "https://ads.other-example.org/": "other.html",        # cross-origin iframe inside generic.html, no access
+    "https://jobs.ashbyhq.com/": "ashby.html",
 }
+# Headless tests can't click the toolbar icon, which is what grants activeTab. The test copy of the
+# extension gets this one extra host instead, so the "any site" code path runs exactly as after a click.
+TEST_GRANT = "https://careers.example.com/*"
 FAKE_RESULT = {
     "match_score": 78, "verdict": "Apply with tailoring.", "strengths": ["TypeScript/React from the SIEM build"],
     "gaps": [{"requirement": "AWS", "severity": "moderate", "suggestion": "Ship one small AWS project."}],
@@ -86,10 +94,20 @@ def main():
         print(f"Web app not found at {WEBAPP}. Clone jonathansewe/jonathansewe.com next to this repo or set SEWE_WEBAPP.")
         sys.exit(2)
     profile_dir = tempfile.mkdtemp()
+    # F1.1 the real manifest asks for activeTab, not access to every site.
+    man = json.loads((ROOT / "manifest.json").read_text())
+    broad = [h for h in man.get("host_permissions", []) + man.get("optional_host_permissions", [])
+             if h in ("<all_urls>", "*://*/*", "http://*/*", "https://*/*") or h.startswith("*://*")]
+    check("manifest: activeTab + scripting, no all-sites permission",
+          {"activeTab", "scripting"} <= set(man.get("permissions", [])) and not broad, json.dumps(man.get("host_permissions")))
+    ext_dir = Path(tempfile.mkdtemp()) / "ext"
+    shutil.copytree(ROOT, ext_dir, ignore=shutil.ignore_patterns(".git", "tests", "store", "dist"))
+    man["host_permissions"].append(TEST_GRANT)
+    (ext_dir / "manifest.json").write_text(json.dumps(man, indent=2))
     with sync_playwright() as p:
         ctx = p.chromium.launch_persistent_context(
             profile_dir, executable_path=CHROME, headless=True,
-            args=[f"--disable-extensions-except={ROOT}", f"--load-extension={ROOT}", "--no-first-run"],
+            args=[f"--disable-extensions-except={ext_dir}", f"--load-extension={ext_dir}", "--no-first-run"],
         )
         api_calls = []
 
@@ -323,8 +341,73 @@ def main():
         m.wait_for_selector("#status.err", timeout=15000)
         check("invalid key message", "Invalid API key" in m.text_content("#status"), m.text_content("#status"))
 
+        # ---- F1 Any site: popup "This page" actions ----
+        def tab_id(url_glob):
+            return sw.evaluate(f"chrome.tabs.query({{url: '{url_glob}'}}).then(t => t[0] && t[0].id)")
+
+        def popup_for(tab, action):
+            pp = ctx.new_page()
+            pp.goto(base + f"popup.html?tab={tab}")
+            pp.click("#fillPage" if action == "autofill" else "#savePage")
+            pp.wait_for_selector("#pageStatus.ok, #pageStatus.err", timeout=8000)
+            r = {"ok": "ok" in pp.get_attribute("#pageStatus", "class").split(), "text": pp.text_content("#pageStatus")}
+            pp.close()
+            return r
+
+        gp = ctx.new_page()
+        gp.goto("https://careers.example.com/jobs/42/apply")
+        gp.wait_for_load_state()
+        check("no panel on an unknown site until asked", gp.locator("#sewe-ai-host").count() == 0)
+        res = popup_for(tab_id("https://careers.example.com/*"), "autofill")
+        got = gp.evaluate("""() => ({
+            first: document.querySelector('[name=f_a1]').value, last: document.querySelector('[name=f_a2]').value,
+            email: document.getElementById('em').value, tel: document.querySelector('[name=f_c]').value,
+            city: document.getElementById('ct').value, zip: document.querySelector('[name=f_d]').value,
+            li: document.querySelector('sewe-test-field').shadowRoot.getElementById('li').value,
+            cert: document.getElementById('cert').checked, submitted: !!window.__submitted, clicked: !!window.__clicked })""")
+        check("any site: autofill by autocomplete + labels", [got[k] for k in ("first", "last", "email", "tel", "city", "zip")]
+              == ["Test", "User", "test@example.com", "555-0100", "New York", "10001"], json.dumps(got))
+        check("any site: field inside shadow DOM filled", got["li"] == "https://linkedin.com/in/test", got["li"])
+        check("any site: not submitted, no button clicked, certification left unticked",
+              not got["submitted"] and not got["clicked"] and not got["cert"], json.dumps(got))
+        check("any site: result says 'Filled 7 of 9'", res["ok"] and "Filled 7 of 9" in res["text"], res["text"])
+        check("any site: result names required fields left for you",
+              all(x in res["text"] for x in ("security clearance", "incident you handled", "I certify")), res["text"])
+        check("any site: panel appears with the same message", "Filled 7 of 9" in toast_text(gp), toast_text(gp))
+        res = popup_for(tab_id("https://careers.example.com/*"), "save")
+        check("any site: save says it was added", res["ok"] and "Security Analyst @ Contoso" in res["text"], res["text"])
+        contoso = wait_until(lambda: next((x for x in app_jobs(tr) if x["company"] == "Contoso"), None))
+        check("any site: JSON-LD job lands in the tracker with the host as site", bool(contoso) and contoso["title"] == "Security Analyst"
+              and contoso["site"] == "careers.example.com" and contoso["location"] == "Jersey City, NJ", json.dumps(contoso))
+
+        em = ctx.new_page()
+        em.goto("https://careers.example.com/embed")
+        em.wait_for_load_state()
+        em.wait_for_timeout(500)
+        res = popup_for(tab_id("https://careers.example.com/embed*"), "autofill")
+        ghf = next((f for f in em.frames if "greenhouse.io" in f.url), None)
+        check("any site: fills a Greenhouse form embedded in an iframe (inaccessible frame skipped)",
+              res["ok"] and ghf is not None and ghf.evaluate("document.getElementById('email').value") == "test@example.com", res["text"])
+        em.close()
+
+        op = ctx.new_page()
+        op.goto("https://jobs.other-example.org/data-analyst")
+        op.wait_for_load_state()
+        res = popup_for(tab_id("https://jobs.other-example.org/*"), "autofill")
+        check("no access: clear message, nothing filled", not res["ok"] and "click the SEWE AI icon" in res["text"]
+              and op.evaluate("document.getElementById('e').value") == "", res["text"])
+
+        ab = ctx.new_page()
+        ab.goto("https://jobs.ashbyhq.com/tailspin/123/application")
+        ab.wait_for_function("document.querySelector('#sewe-ai-host') && !document.querySelector('#sewe-ai-host').shadowRoot.getElementById('fill').hidden", timeout=5000)
+        shadow_click(ab, "fill")
+        ab.wait_for_timeout(300)
+        got = ab.evaluate("() => [...document.querySelectorAll('input')].map(i => i.value)")
+        check("Ashby: panel shows by itself and fills", got == ["Test User", "test@example.com", "555-0100"] and not ab.evaluate("!!window.__submitted"), json.dumps(got))
+
         ctx.close()
     shutil.rmtree(profile_dir, ignore_errors=True)
+    shutil.rmtree(ext_dir.parent, ignore_errors=True)
     print(f"\n{len(passed)} passed, {len(failed)} failed")
     sys.exit(1 if failed else 0)
 

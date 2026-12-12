@@ -14,6 +14,11 @@
     if (host.includes('greenhouse.io')) return 'Greenhouse';
     if (host.includes('lever.co')) return 'Lever';
     if (host.includes('myworkday')) return 'Workday';
+    if (host.includes('ashbyhq.com')) return 'Ashby';
+    if (host.includes('smartrecruiters.com')) return 'SmartRecruiters';
+    if (host.includes('workable.com')) return 'Workable';
+    if (host.includes('jobvite.com')) return 'Jobvite';
+    if (host.includes('icims.com')) return 'iCIMS';
     return host.replace(/^www\./, '');
   }
 

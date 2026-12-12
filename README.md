@@ -1,10 +1,10 @@
-# SEWE AI · Chrome extension (v2.1)
+# SEWE AI · Chrome extension (v2.2)
 
-Save jobs from LinkedIn and Handshake in one click, autofill application forms on Greenhouse, Lever and Workday from your profile, and score any posting against your resume with Claude.
+Save jobs from any job site in one click, autofill application forms from your profile, and score any posting against your resume with Claude.
 
 It's the browser half of the [SEWE AI web app](https://jonathansewe.com/sewe-ai/). **The web app is your one tracker.** Jobs you save with the extension go straight into it. Edit stages and notes, export CSV and see the dashboard there.
 
-**You always submit.** SEWE AI fills fields and outlines them in gold. It never clicks Submit. You check every field, upload your resume and send the application yourself.
+**You always submit.** SEWE AI fills fields and outlines them in gold. It never clicks Submit, Next or any other button, and never ticks a checkbox (certifications such as "I certify this is true" must be yours). You check every field, upload your resume and send the application yourself.
 
 ## Features
 
@@ -12,6 +12,8 @@ It's the browser half of the [SEWE AI web app](https://jonathansewe.com/sewe-ai/
 |---|---|
 | LinkedIn job pages, Handshake | **Save job** reads the title, company, location, pay, link and date (stage: Saved) and adds it to your tracker. If the tracker is open in a tab, it appears there at once. If not, it waits and arrives the next time you open the tracker. Saving the same posting twice still gives one row, and the stage you set in the tracker is kept. |
 | Greenhouse, Lever, Workday | **Autofill** fills empty fields from your profile: name, email, phone, address, links, school, current company, work authorization and sponsorship dropdowns, and long-answer questions that match your saved answers. Fields that already have a value are left as they are. On Workday, click it again on each step. |
+| **Any website** | Click the SEWE AI toolbar icon, then **Save this job** or **Autofill this page** (shortcuts: **Alt+Shift+S** and **Alt+Shift+F**; change them at `chrome://extensions/shortcuts`). Save reads the posting's structured data (schema.org JobPosting, which most job pages include for Google Jobs) or the page title. Autofill reads the standard `autocomplete` attributes, labels and fields inside shadow DOM, fills forms embedded from Greenhouse, Lever, Workday and the other sites below, then tells you "Filled X of Y empty fields" and lists the **required fields it left for you**. Chrome gives SEWE AI access to a page only when you click the icon or press a shortcut there, and only until you leave that page. |
+| Ashby, SmartRecruiters, Workable, Jobvite, iCIMS | The panel appears by itself, like on Greenhouse, Lever and Workday. |
 | Any supported page | **Match with AI** opens the matcher with the job description already pasted in. |
 | Toolbar popup | A read-only look at your tracker plus jobs still waiting to sync, and **Open tracker**. The badge shows how many applications are still active. |
 | Matcher | Gives a 0–100 match score, a verdict, strengths, gaps ranked by severity, missing keywords, answers to the application questions and a cover letter. **Save score to job notes** adds the result to that job's notes in the tracker. |
@@ -66,7 +68,7 @@ git clone https://github.com/jonathansewe/jonathansewe.com ../jonathansewe.com  
 python3 tests/e2e.py          # CHROME=/path/to/chrome and SEWE_WEBAPP=/path/to/jonathansewe.com if they aren't the defaults
 ```
 
-The test loads the unpacked extension into headless Chrome and drives it on sample LinkedIn, Handshake, Greenhouse, Lever and Workday pages, and on the real web app files served at `https://jonathansewe.com/sewe-ai/`. Real sites are never contacted, and the Claude API is replaced with a fake stream. It checks scraping, de-duplication, the badge, delivery into the tracker (closed, then open, then live), stage edits made in the tracker being kept, the v2.0.x upgrade, autofill (including "Company name" not getting your own name, dropdowns, saved answers, prefilled fields left alone, the form never submitted, and Workday fields that load late), the read-only popup, the matcher, saving the score into the tracker and an invalid key.
+The test loads the unpacked extension into headless Chrome and drives it on sample LinkedIn, Handshake, Greenhouse, Lever, Workday and Ashby pages, an unknown careers site, a careers page that embeds a Greenhouse form in an iframe, and a site it has no access to, and on the real web app files served at `https://jonathansewe.com/sewe-ai/`. Real sites are never contacted, and the Claude API is replaced with a fake stream. It checks scraping, de-duplication, the badge, delivery into the tracker (closed, then open, then live), stage edits made in the tracker being kept, the v2.0.x upgrade, autofill (including "Company name" not getting your own name, dropdowns, saved answers, prefilled fields left alone, the form never submitted, and Workday fields that load late), the read-only popup, save and autofill on any site from the popup (never submitting, never ticking the certification box, naming the required fields left), the manifest having no all-sites permission, the matcher, saving the score into the tracker and an invalid key.
 
 ## Release
 
@@ -75,6 +77,10 @@ The test loads the unpacked extension into headless Chrome and drives it on samp
 ## Roadmap
 
 - **v2.1** ✅ One tracker: saved jobs sync into the web app.
-- **v2.2** Fill resume uploads from a stored PDF. Add Ashby and SmartRecruiters forms.
-- **v2.3** Match emails to jobs: connect Gmail and suggest stage changes when an employer replies (you confirm each one).
+- **v2.2** ✅ Any site: save and autofill on any job page from the toolbar or a shortcut; Ashby, SmartRecruiters, Workable, Jobvite and iCIMS; "Filled X of Y" and the list of required fields left for you.
+- **v2.3** Job grading: score each saved job against your resume and profile, with reasons.
+- **v2.4** Choose the Claude model for each AI step (grading, answers, cover letters) with the expected cost.
+- **v2.5** Job search: suggest matching postings to save.
+- **v2.6** Fill resume uploads from a stored PDF.
+- **v2.7** Match emails to jobs: suggest stage changes when an employer replies (you confirm each one).
 - **v3** Chrome Web Store listing.

@@ -94,7 +94,7 @@ def main():
         tmp = Path(pdir) / "popup.png"
         pop.screenshot(path=str(tmp))
         pop.close()
-        frame(tmp, "Every application, one list", "Saves land in your SEWE AI tracker. Stages, notes and CSV live there.", "3-tracker.png")
+        frame(tmp, "Any job site, one list", "Save or autofill any job page. It all lands in your tracker.", "3-tracker.png")
 
         # 1. Save job
         pg = ctx.new_page()
