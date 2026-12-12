@@ -62,7 +62,8 @@ Help the user track job applications and fill job application forms from their o
 **Permission justifications:**
 - `storage`: stores the user's profile and settings, jobs waiting to be added to the tracker, and a read-only copy of the tracker list, on their own computer.
 - Host permission and content script on `https://jonathansewe.com/sewe-ai/*`: hands saved jobs to the user's SEWE AI tracker page in the same browser, and finds an already open tracker tab. Nothing is sent to a server.
-- Host permission `https://api.anthropic.com/*`: sends the job description and resume to Claude, only when the user clicks "Analyze match", using the user's own API key.
+- Host permission `https://api.anthropic.com/*`: sends the job description and resume to Claude, only when the user clicks "Analyze match" or "Grade", using the user's own API key. Grading also sends a few profile facts (education, location, work authorization) but never contact details.
+- Host permissions `https://boards-api.greenhouse.io/*`, `https://api.lever.co/*`, `https://api.ashbyhq.com/*`: read the public job listings of companies the user adds to Job search, only when the user clicks Search. No login, cookies or personal data are sent.
 - `activeTab` and `scripting`: when the user clicks the toolbar icon (or presses a SEWE AI shortcut) on a job page, read that page to save the job or fill its form. Access ends when the user leaves the page. This replaces asking for access to all websites.
 - Content scripts and host permissions on LinkedIn Jobs, Handshake, Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Workable, Jobvite and iCIMS: show the Save / Match / Autofill panel, and read or fill the page only when the user clicks one of its buttons. The host permissions let Autofill reach these forms when a company's careers page embeds them in an iframe.
 

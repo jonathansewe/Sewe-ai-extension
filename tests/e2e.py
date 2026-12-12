@@ -43,6 +43,24 @@ FAKE_RESULT = {
 FAKE_GRADE = {"score": 74, "recommendation": "tailor", "summary": "Solid SIEM match; lacks Splunk.",
               "matches": ["Built a SIEM", "Python"], "concerns": ["No Splunk"], "blockers": []}
 grade_reply = {"v": FAKE_GRADE}
+LONG = "Monitor alerts in our SIEM, triage incidents and write up findings for the team. Splunk and Python experience preferred. "
+BOARDS = {
+    "https://boards-api.greenhouse.io/v1/boards/acme/jobs": {"jobs": [
+        {"id": 1, "title": "Security Analyst", "absolute_url": "https://boards.greenhouse.io/acme/jobs/1", "location": {"name": "New York, NY"},
+         "first_published": "2026-12-01T10:00:00Z", "content": "&lt;p&gt;" + LONG + "&lt;/p&gt;&lt;ul&gt;&lt;li&gt;GreenhouseEntityCheck&lt;/li&gt;&lt;/ul&gt;"},
+        {"id": 2, "title": "Senior Security Engineer", "absolute_url": "https://boards.greenhouse.io/acme/jobs/2", "location": {"name": "Remote"}, "content": ""},
+        {"id": 3, "title": "Office Manager", "absolute_url": "https://boards.greenhouse.io/acme/jobs/3", "location": {"name": "New York, NY"}, "content": ""},
+        {"id": 4, "title": "Unsafe Link Analyst", "absolute_url": "javascript:alert(1)", "location": {"name": "New York, NY"}, "content": ""}]},
+    "https://api.lever.co/v0/postings/globex": [
+        {"id": "a", "text": "Data Analyst", "hostedUrl": "https://jobs.lever.co/globex/a", "categories": {"location": "New York, NY"},
+         "createdAt": 1796000000000, "descriptionPlain": LONG, "lists": [], "additionalPlain": ""},
+        {"id": "b", "text": "Data Engineer", "hostedUrl": "https://jobs.lever.co/globex/b", "categories": {"location": "Austin, TX"}, "createdAt": 1796000000000, "descriptionPlain": LONG}],
+    "https://api.ashbyhq.com/posting-api/job-board/initech": {"jobs": [
+        {"title": "SOC Analyst", "location": "Remote", "isRemote": True, "isListed": True, "jobUrl": "https://jobs.ashbyhq.com/initech/9",
+         "publishedAt": "2026-12-05T00:00:00Z", "descriptionPlain": LONG},
+        {"title": "Hidden Analyst", "location": "Remote", "isListed": False, "jobUrl": "https://jobs.ashbyhq.com/initech/10", "descriptionPlain": LONG}]},
+}
+board_hits = []
 passed, failed = [], []
 
 
@@ -130,6 +148,12 @@ def main():
                 is_grade = "grade job postings" in json.dumps(body.get("system", ""))
                 return r.fulfill(status=200, content_type="text/event-stream", headers={"access-control-allow-origin": "*"},
                                  body=sse(grade_reply["v"] if is_grade else FAKE_RESULT))
+            if url.startswith(("https://boards-api.greenhouse.io/", "https://api.lever.co/", "https://api.ashbyhq.com/")):
+                board_hits.append(url)
+                data = BOARDS.get(url.split("?")[0])
+                if data is None:
+                    return r.fulfill(status=404, headers={"access-control-allow-origin": "*"}, body="")
+                return r.fulfill(status=200, content_type="application/json", headers={"access-control-allow-origin": "*"}, body=json.dumps(data))
             if url.startswith(("https://fonts.googleapis.com/", "https://fonts.gstatic.com/")):
                 return r.fulfill(status=200, content_type="text/css", body="")
             if url.startswith("https://jonathansewe.com/"):
@@ -469,6 +493,53 @@ def main():
         popup_for(tab_id("https://careers.example.com/*"), "grade")
         check("model choice: an unknown stored value falls back to the step default",
               len(api_calls) == n2 + 1 and api_calls[-1]["body"].get("model") == "claude-haiku-5-5", str(api_calls[-1]["body"].get("model")))
+
+        # ---- F4 Job search over public company boards ----
+        sw.evaluate("chrome.storage.local.set({gradeModel: 'claude-haiku-5-5'})")
+        check("manifest: job boards added as exact hosts, nothing broad",
+              {"https://boards-api.greenhouse.io/*", "https://api.lever.co/*", "https://api.ashbyhq.com/*"} <= set(man["host_permissions"]) and not broad)
+        sp = ctx.new_page()
+        sp.goto(base + "search.html")
+        for u in ("https://boards.greenhouse.io/acme", "https://jobs.lever.co/globex/", "https://jobs.ashbyhq.com/initech"):
+            sp.fill("#boardUrl", u); sp.click("#addBoard")
+        sp.fill("#boardUrl", "https://www.linkedin.com/jobs/search/?keywords=analyst"); sp.click("#addBoard")
+        check("search: LinkedIn and other unsupported links are refused", "not a Greenhouse, Lever or Ashby" in sp.text_content("#addStatus"), sp.text_content("#addStatus"))
+        sp.fill("#boardUrl", "http://boards.greenhouse.io/acme"); sp.click("#addBoard")
+        check("search: plain http links are refused", "not a Greenhouse" in sp.text_content("#addStatus"))
+        sp.fill("#boardUrl", "https://job-boards.greenhouse.io/acme/jobs/123"); sp.click("#addBoard")
+        check("search: three companies kept, a duplicate (new-style link) not added twice", sp.locator("#companies button").count() == 3 and "Already added" in sp.text_content("#addStatus"))
+        check("search: nothing fetched until Search is clicked", len(board_hits) == 0, str(board_hits))
+        sp.fill("#include", "analyst, engineer"); sp.fill("#exclude", "senior"); sp.fill("#location", "new york, remote")
+        sp.click("#run")
+        sp.wait_for_selector("#results .job")
+        titles = sp.eval_on_selector_all("#results .job .t", "els => els.map(e => e.textContent)")
+        check("search: filters by title, exclusion and location across all three boards",
+              sorted(titles) == ["Data Analyst", "SOC Analyst", "Security Analyst"], str(titles))
+        check("search: unlisted jobs and javascript: links are dropped", "Hidden Analyst" not in titles and "Unsafe Link Analyst" not in titles)
+        check("search: newest first", titles == ["SOC Analyst", "Security Analyst", "Data Analyst"], str(titles))
+        check("search: one request per board, only the three official API hosts", len(board_hits) == 3 and all("lever.co" in u or "greenhouse.io" in u or "ashbyhq.com" in u for u in board_hits), str(board_hits))
+        n3 = len(api_calls)
+        sp.locator("#results .job", has_text="Security Analyst").locator("text=Grade").first.click()
+        wait_until(lambda: any(t.startswith("Grade ") for t in sp.locator("#results .job .stage").all_text_contents()))
+        sent = json.dumps(api_calls[-1]["body"].get("messages", "")) if len(api_calls) > n3 else ""
+        check("search: grading sends the job text, decoded from Greenhouse HTML, and no markup",
+              "GreenhouseEntityCheck" in sent and "Monitor alerts" in sent and "&lt;" not in sent and "<p>" not in sent, sent[:300])
+        check("search: grading never sends contact details", not any(x in sent for x in ("test@example.com", "555-0100")))
+        sp.locator("#results .job", has_text="Security Analyst").locator("text=Save").first.click()
+        acme = wait_until(lambda: next((x for x in app_jobs(tr) if x["company"] == "Acme" and x["title"] == "Security Analyst"), None))
+        check("search: Save puts the job in the tracker", bool(acme) and acme["link"] == "https://boards.greenhouse.io/acme/jobs/1", json.dumps(acme))
+        sp.click("#run")
+        check("search: already-tracked jobs show 'In tracker'",
+              bool(wait_until(lambda: "In tracker" in sp.locator("#results .job button").all_text_contents())))
+        n4 = len(api_calls)
+        sp.click("#gradeAll")
+        wait_until(lambda: all(t.startswith("Grade ") for t in sp.locator("#results .job .stage").all_text_contents()), timeout=20)
+        check("search: grade-all grades the rest and reuses the cached grade", len(api_calls) == n4 + 2, str(len(api_calls) - n4))
+        sp.fill("#boardUrl", "https://boards.greenhouse.io/nope"); sp.click("#addBoard")
+        sp.click("#run")
+        wait_until(lambda: "Problems" in sp.text_content("#status"))
+        check("search: a missing board is reported without hiding the other results", "No Greenhouse board called" in sp.text_content("#status") and sp.locator("#results .job").count() == 3, sp.text_content("#status"))
+        sp.close()
 
         sw.evaluate("chrome.storage.local.remove('resume')")
         res = popup_for(tab_id("https://careers.example.com/*"), "grade")

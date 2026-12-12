@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SEWE AI · Job search</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><div class="logo">SA</div><div><b>SEWE AI · Job search</b><small>Reads the public job boards of companies you add. Only when you click Search.</small></div></div>
+
+  <h2>Companies</h2>
+  <div class="card">
+    <div class="row">
+      <input id="boardUrl" placeholder="Paste a careers link, e.g. https://boards.greenhouse.io/acme" style="flex:1;min-width:260px">
+      <input id="boardName" placeholder="Name (optional)" style="width:160px">
+      <button class="btn" id="addBoard">Add</button>
+    </div>
+    <p class="hint mt8">Works with Greenhouse, Lever and Ashby boards. If a company's jobs page opens one of those, paste that link.</p>
+    <p id="addStatus" class="hint" role="status"></p>
+    <div id="companies" class="row mt8"></div>
+  </div>
+
+  <h2>Filter</h2>
+  <div class="card grid">
+    <div><label for="include">Title contains any of</label><input id="include" placeholder="analyst, engineer"></div>
+    <div><label for="exclude">Title contains none of</label><input id="exclude" placeholder="senior, staff, director"></div>
+    <div class="full"><label for="location">Location contains any of</label><input id="location" placeholder="new york, remote"></div>
+    <div class="full row">
+      <button class="btn solid" id="run">Search</button>
+      <button class="btn" id="gradeAll" hidden>Grade shown jobs (up to 10)</button>
+      <span id="status" class="hint" role="status"></span>
+    </div>
+  </div>
+
+  <h2 id="resultsHead" hidden>Results</h2>
+  <div id="results" class="jobs" style="max-height:none"></div>
+  <p class="hint mt8">Grading uses your resume and "What I want" in Profile and costs a small API charge per job. Saving adds the job to your tracker. SEWE AI never applies for you: you open the posting and press Submit yourself.</p>
+</div>
+<script type="module" src="search.js"></script>
+</body>
+</html>
