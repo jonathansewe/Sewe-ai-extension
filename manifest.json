@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SEWE AI",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Save jobs from any site into your SEWE AI tracker, autofill application forms from your profile (you always click Submit), and match postings to your resume with Claude.",
   "homepage_url": "https://jonathansewe.com/sewe-ai/",
   "icons": {

@@ -449,6 +449,27 @@ def main():
         pop.close()
         notes = [o for o in ext_get(sw, "outbox", []) if o.get("type") == "note"]
         check("grade: a tracked job gets the grade as a note", wait_until(lambda: any("AI grade" in o.get("text", "") for o in ext_get(sw, "outbox", []) + [{"text": (next((x for x in app_jobs(tr) if x["company"] == "Contoso"), {}) or {}).get("notes", "")}])), str(notes))
+        # ---- F3 Model choice per step ----
+        opt = ctx.new_page()
+        opt.goto(base + "options.html")
+        check("model choice: grading select defaults to Haiku, matcher to its saved value",
+              opt.input_value("#gradeModel") == "claude-haiku-5-5" and opt.input_value("#model") == "claude-haiku-5-5")
+        opt.select_option("#gradeModel", "claude-sonnet-5-5")
+        opt.select_option("#model", "claude-opus-5-5")
+        opt.click("button[type=submit]")
+        opt.wait_for_selector("#status.ok")
+        opt.close()
+        n1 = len(api_calls)
+        popup_for(tab_id("https://careers.example.com/*"), "grade")
+        check("model choice: changing the grading model regrades with that model",
+              len(api_calls) == n1 + 1 and api_calls[-1]["body"].get("model") == "claude-sonnet-5-5", str(api_calls[-1]["body"].get("model")))
+        check("model choice: the matcher model is saved separately", ext_get(sw, "model") == "claude-opus-5-5" and ext_get(sw, "gradeModel") == "claude-sonnet-5-5")
+        sw.evaluate("chrome.storage.local.set({gradeModel: 'not-a-model'})")
+        n2 = len(api_calls)
+        popup_for(tab_id("https://careers.example.com/*"), "grade")
+        check("model choice: an unknown stored value falls back to the step default",
+              len(api_calls) == n2 + 1 and api_calls[-1]["body"].get("model") == "claude-haiku-5-5", str(api_calls[-1]["body"].get("model")))
+
         sw.evaluate("chrome.storage.local.remove('resume')")
         res = popup_for(tab_id("https://careers.example.com/*"), "grade")
         check("grade: without a resume, says to set up Profile", not res["ok"] and "resume" in res["text"].lower(), res["text"])

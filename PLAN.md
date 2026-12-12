@@ -1,6 +1,6 @@
 # SEWE AI Extension · Build plan
 
-Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review (PR #2). F2 (v2.3.0, job grading) in review, stacked on F1: 76/76 checks pass. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
+Status (Dec 9, 2026): v2.1.0 merged (one tracker, milestone S). F1 (v2.2.0, any site) in review (PR #2). F2 (v2.3.0, job grading) in review, stacked on F1. F3 (v2.4.0, model choice) in review, stacked on F2. Next: features F1–F5 below, built in order, one pull request each. Jonathan approved the order on Dec 9. **Not yet verified on real sites or with a real API key** (see M0).
 
 Rules for every milestone:
 - Never auto-submit an application. Fill only.
@@ -36,6 +36,14 @@ Checks in `tests/e2e.py`, written before the code. Generic sites are served from
 6. On a site with no access (`jobs.other-example.org`), the popup shows a clear "click the SEWE AI icon on that page first" message instead of failing silently.
 7. The panel appears by itself on an Ashby fixture, and Autofill fills it.
 8. All earlier checks still pass.
+
+---
+
+## F3 · v2.4.0 Model choice per AI step (Claude Code)
+
+**Why:** one global model means grading 50 postings costs as much per call as writing one cover letter. Short scoring tasks don't need the best model.
+
+**How:** `STEPS` in `lib/store.js` lists each AI step with its storage key and default; `modelFor(step)` returns the saved choice only if it is one of the three known model ids, otherwise the step default. Profile shows one select per step. Matcher default stays Opus 5.5; grading default stays Haiku 5.5. The grade cache key includes the model, so changing it regrades. Later steps (job search, outreach drafting) add one line to `STEPS`.
 
 ---
 

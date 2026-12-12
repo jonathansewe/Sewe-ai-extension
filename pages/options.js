@@ -1,4 +1,4 @@
-import { get, set } from '../lib/store.js';
+import { get, set, MODELS, modelFor } from '../lib/store.js';
 
 const $ = (id) => document.getElementById(id);
 const PROFILE_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'state', 'zip', 'country',
@@ -31,6 +31,7 @@ $('form').addEventListener('submit', async (e) => {
   await set('resume', $('resume').value);
   await set('apiKey', $('apiKey').value.trim());
   await set('model', $('model').value);
+  await set('gradeModel', $('gradeModel').value);
   $('status').textContent = 'Saved ✓';
   $('status').className = 'ok';
   setTimeout(() => { $('status').textContent = ''; }, 2500);
@@ -45,4 +46,6 @@ const answers = profile.answers?.length ? profile.answers : [
 answers.forEach(answerRow);
 $('resume').value = await get('resume', '');
 $('apiKey').value = await get('apiKey', '');
-$('model').value = await get('model', 'claude-opus-5-5');
+for (const id of ['model', 'gradeModel']) $(id).replaceChildren(...MODELS.map(m => Object.assign(document.createElement('option'), { value: m.id, textContent: m.label })));
+$('model').value = await modelFor('match');
+$('gradeModel').value = await modelFor('grade');
