@@ -1,4 +1,4 @@
-# SEWE AI · Chrome extension (v2.5)
+# SEWE AI · Chrome extension (v2.5.1)
 
 Save jobs from any job site in one click, autofill application forms from your profile, and score any posting against your resume with Claude.
 
@@ -81,6 +81,7 @@ The test loads the unpacked extension into headless Chrome and drives it on samp
 - **v2.3** ✅ Job grading: "Grade this job" in the popup scores any posting A to F against your resume, profile and a new "What I want" box. Hard blockers (visa, location, pay floor) cap the score. Uses the cheapest model by default; grades are cached so the same posting never costs twice.
 - **v2.4** ✅ Model choice per AI step: Profile has one model setting for the matcher and one for grading (grading defaults to the cheapest). Unknown or stale values fall back to the step default. Changing a model regrades.
 - **v2.5** ✅ Job search: add companies by pasting their Greenhouse, Lever or Ashby careers link, filter by title and location, then save or grade results. Reads each company's official public job feed, only when you click Search. No LinkedIn or Handshake scraping.
+- **v2.5.1** ✅ Fixes from testing on real Greenhouse and Lever pages: Save now reads company and location on the current Greenhouse layout; Autofill no longer types into dropdown text boxes (it had put your phone number in the Country box and "United States" in work-authorization questions) and leaves them listed as still needed; "Name pronunciation" no longer gets your full name; the "still needed" list names questions by their text and lists a checkbox question once.
 - **v2.3** Job grading: score each saved job against your resume and profile, with reasons.
 - **v2.4** Choose the Claude model for each AI step (grading, answers, cover letters) with the expected cost.
 - **v2.5** Job search: suggest matching postings to save.

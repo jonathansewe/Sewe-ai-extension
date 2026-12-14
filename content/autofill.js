@@ -15,7 +15,7 @@
     [/first.?name|given.?name|prénom|legalnamesection_firstname/, 'firstName'],
     [/last.?name|family.?name|surname|legalnamesection_lastname/, 'lastName'],
     [/preferred.?name/, 'firstName'],
-    [/full.?name|^name$|\bname\b/, 'fullName', /company|employer|school|university|reference|emergency|manager|recruiter|referr/],
+    [/full.?name|^name$|\bname\b/, 'fullName', /company|employer|school|university|reference|emergency|manager|recruiter|referr|pronounc/],
     [/e-?mail/, 'email'],
     [/phone|mobile|tel\b|telephone/, 'phone', /extension|type|device/],
     [/linkedin/, 'linkedin'],
@@ -99,11 +99,23 @@
   }
 
   // Short human name for a field, for the "still needed" list.
-  function shortLabel(el) {
-    const t = (labelText(el) || el.getAttribute('aria-label') || el.placeholder || el.name || el.id || 'a field')
-      .replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim();
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').replace(/[\s*\u2731]+$/, '').trim();
+  // The question a field belongs to: a fieldset legend (Greenhouse) or the question label (Lever), not one option's text.
+  function questionLabel(el) {
+    const q = el.closest('fieldset, .application-question');
+    return clean(q?.querySelector('legend, .application-label')?.textContent);
+  }
+  function shortLabel(el, preferQuestion) {
+    const lever = el.closest('.application-question')?.querySelector('.application-label')?.textContent; // the wrapping <label> also holds dropdown text
+    const t = clean((preferQuestion && questionLabel(el)) || lever || labelText(el) || el.getAttribute('aria-label') || el.placeholder
+      || questionLabel(el) || el.name || el.id || 'a field');
     return t.length > 60 ? t.slice(0, 57) + '...' : t;
   }
+
+  // Dropdowns built from a text box (react-select on Greenhouse). Typing into the search box never picks an option, so
+  // a "filled" value would be a lie; leave them to the user and name the required ones.
+  const isCombobox = (el) => (el.getAttribute('role') || '').toLowerCase() === 'combobox';
+  const comboHasValue = (el) => !!el.closest('[class*="control"]')?.querySelector('[class*="single-value"], [class*="singleValue"], [class*="multi-value"]');
 
   // All form fields in the page, including inside open shadow roots (skipping SEWE AI's own panel).
   function allFields(root = document, out = []) {
@@ -120,7 +132,7 @@
     const all = allFields().filter(el => visible(el) && !el.closest('#sewe-ai-host'));
     const fields = all.filter(el => {
       const t = (el.type || '').toLowerCase();
-      return !['hidden', 'file', 'checkbox', 'radio', 'submit', 'button', 'image', 'reset', 'password', 'search'].includes(t);
+      return !['hidden', 'file', 'checkbox', 'radio', 'submit', 'button', 'image', 'reset', 'password', 'search'].includes(t) && !isCombobox(el);
     });
     const filled = [];
     const skipped = [];
@@ -155,16 +167,22 @@
       el.style.outlineOffset = '1px';
       filled.push(key);
     }
+    // Required dropdowns that are really text boxes: never touched, so list them.
+    for (const el of all) {
+      if (isCombobox(el) && isRequired(el) && !el.value && !comboHasValue(el) && describe(el)) needed.push(shortLabel(el));
+    }
     // Required checkboxes and radio groups are left for the user (certifications must be theirs).
+    // Boxes that share a name are one question: list it once, by its question text, not once per option.
     const groups = new Set();
     for (const el of all) {
       const t = (el.type || '').toLowerCase();
       if ((t !== 'checkbox' && t !== 'radio') || !isRequired(el)) continue;
-      const group = t === 'radio' ? (el.name || el) : el;
+      const sel = el.name ? `input[type="${t}"][name="${CSS.escape(el.name)}"]` : '';
+      const members = sel ? [...rootOf(el).querySelectorAll(sel)] : [el];
+      const group = el.name ? t + ':' + el.name : el;
       if (groups.has(group)) continue;
       groups.add(group);
-      const checked = t === 'radio' && el.name ? !!rootOf(el).querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`) : el.checked;
-      if (!checked) needed.push(shortLabel(el));
+      if (!members.some(m => m.checked)) needed.push(shortLabel(el, members.length > 1));
     }
     return { filled: filled.length, total, keys: filled, skipped, needed };
   }
