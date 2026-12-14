@@ -79,6 +79,18 @@
     };
   }
 
+  // job-boards.greenhouse.io (the current layout) has no JSON-LD. The page title is
+  // "Job Application for <title> at <company>", and the location sits under the heading.
+  function greenhouse() {
+    const m = document.title.match(/^Job Application for (.+) at (.+)$/);
+    const logo = document.querySelector('.logo img')?.alt || '';
+    return {
+      title: txt(document.querySelector('.job__title h1')) || (m ? m[1].trim() : ''),
+      company: (m ? m[2].trim() : '') || logo.replace(/\s*logo\s*$/i, '').trim(),
+      location: txt(document.querySelector('.job__location')),
+    };
+  }
+
   function generic() {
     const og = meta('og:title') || document.title;
     const parts = og.split(/\s+[|\-–@]\s+|\s+at\s+/i).map(s => s.trim()).filter(Boolean);
@@ -97,7 +109,7 @@
   function scrapeJob() {
     const host = location.hostname;
     const site = siteName(host);
-    const specific = site === 'LinkedIn' ? linkedIn() : site === 'Handshake' ? handshake() : {};
+    const specific = site === 'LinkedIn' ? linkedIn() : site === 'Handshake' ? handshake() : site === 'Greenhouse' ? greenhouse() : {};
     const ld = fromJsonLd();
     const gen = generic();
     const pick = (k) => specific[k] || ld[k] || gen[k] || '';

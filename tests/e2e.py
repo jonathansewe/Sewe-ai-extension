@@ -20,6 +20,8 @@ WEBAPP = Path(os.environ.get("SEWE_WEBAPP", ROOT.parent / "jonathansewe.com")).r
 TRACKER = "https://jonathansewe.com/sewe-ai/"
 CHROME = os.environ.get("CHROME", shutil.which("google-chrome") or shutil.which("chromium"))
 PAGES = {
+    "https://job-boards.greenhouse.io/trimco/": "greenhouse_jb.html",   # current Greenhouse layout, trimmed from a real page
+    "https://jobs.lever.co/trimco/": "lever_real.html",                # real Lever question markup, trimmed
     "https://www.linkedin.com/jobs/": "linkedin.html",
     "https://app.joinhandshake.com/": "handshake.html",
     "https://boards.greenhouse.io/": "greenhouse.html",
@@ -435,6 +437,43 @@ def main():
         ab.wait_for_timeout(300)
         got = ab.evaluate("() => [...document.querySelectorAll('input')].map(i => i.value)")
         check("Ashby: panel shows by itself and fills", got == ["Test User", "test@example.com", "555-0100"] and not ab.evaluate("!!window.__submitted"), json.dumps(got))
+
+        # ---- v2.5.1 Fixes from real Greenhouse and Lever pages ----
+        rg = ctx.new_page()
+        rg.goto("https://job-boards.greenhouse.io/trimco/jobs/777")
+        rg.wait_for_function("document.querySelector('#sewe-ai-host') && !document.querySelector('#sewe-ai-host').shadowRoot.getElementById('fill').hidden", timeout=5000)
+        shadow_click(rg, "save")
+        rgj = wait_until(lambda: next((x for x in app_jobs(tr) if "/trimco/jobs/777" in x.get("link", "")), None)) or {}
+        check("real Greenhouse: Save gets title, company and location (no JSON-LD on this layout)",
+              rgj.get("title") == "Platform Analyst" and rgj.get("company") == "Trimco" and rgj.get("location") == "Remote, US", json.dumps(rgj))
+        shadow_click(rg, "fill")
+        rg.wait_for_timeout(400)
+        got = rg.evaluate("""() => ({ first: first_name.value, last: last_name.value, email: email.value, phone: phone.value, li: q_li.value,
+            country: country.value, auth: q_auth.value, sp: q_sp.value, boxes: [...document.querySelectorAll('[name="regions[]"]')].some(b => b.checked),
+            submitted: !!window.__submitted, clicked: !!window.__clicked })""")
+        check("real Greenhouse: plain fields filled", [got[k] for k in ("first", "last", "email", "phone", "li")]
+              == ["Test", "User", "test@example.com", "555-0100", "https://linkedin.com/in/test"], json.dumps(got))
+        check("real Greenhouse: dropdown text boxes (role=combobox) are never typed into",
+              got["country"] == "" and got["auth"] == "" and got["sp"] == "", json.dumps(got))
+        toast = toast_text(rg)
+        check("real Greenhouse: result names the unanswered required dropdowns and the checkbox question once",
+              "Country" in toast and "Are you authorized" in toast and "Which regions can you work in?" in toast
+              and "Americas" not in toast and "sponsorship" not in toast, toast)
+        check("real Greenhouse: nothing ticked, nothing submitted", not got["boxes"] and not got["submitted"] and not got["clicked"], json.dumps(got))
+        rl = ctx.new_page()
+        rl.goto("https://jobs.lever.co/trimco/abc/apply")
+        rl.wait_for_function("document.querySelector('#sewe-ai-host') && !document.querySelector('#sewe-ai-host').shadowRoot.getElementById('fill').hidden", timeout=5000)
+        shadow_click(rl, "fill")
+        rl.wait_for_timeout(400)
+        got = rl.evaluate("() => Object.fromEntries([...document.querySelectorAll('input[type=text],input[type=email]')].map(i => [i.name, i.value]))")
+        check("real Lever: 'Preferred name' gets first name, 'Name pronunciation' is not given the full name",
+              got["cards[aaa][field1]"] == "Test" and got["cards[aaa][field2]"] == "", json.dumps(got))
+        toast = toast_text(rl)
+        check("real Lever: required questions are named by their question text, once per question",
+              "Language Skill(s) (Check all that apply)" in toast and toast.count("Language Skill") == 1 and "Which office would you work from?" in toast
+              and "cards[" not in toast and "Current location" in toast and "No location found" not in toast, toast)
+        check("real Lever: nothing ticked, nothing submitted", not rl.evaluate("[...document.querySelectorAll('[type=checkbox]')].some(b => b.checked) || !!window.__submitted || !!window.__clicked"))
+        rg.close(); rl.close()
 
         # ---- F2 Job grading ----
         sw.evaluate("chrome.storage.local.set({apiKey: 'sk-test'})")
